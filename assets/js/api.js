@@ -407,6 +407,8 @@ export const painel = {
       .order('criado_em', { ascending: false }).limit(limite).then(ok),
     ajustar: (variacaoId, delta, motivo) => supabase.rpc('ajustar_estoque', { p_variacao: variacaoId, p_delta: delta, p_motivo: motivo }).then(ok),
     definirMinimo: (variacaoId, minimo) => supabase.from('produto_variacoes').update({ estoque_minimo: minimo }).eq('id', variacaoId).then(ok),
+    /** Não repor: vende o que tem e sai da lista "O que pedir" e dos alertas */
+    definirNaoRepor: (variacaoId, naoRepor) => supabase.from('produto_variacoes').update({ nao_repor: !!naoRepor }).eq('id', variacaoId).then(ok),
     pedidos: () => supabase.from('pedidos_fabrica')
       .select('*, pedido_fabrica_itens(quantidade, produto_variacoes(sku, tamanho_codigo, produtos(nome)))')
       .order('feito_em', { ascending: false }).limit(60).then(ok),

@@ -67,10 +67,10 @@ async function matriz(corpo, ctx) {
         </div>
         ${produtos.length ? h`<div class="tabela"><table class="tbl"><thead><tr><th>Produto</th>${tamanhos.map(([cod, nome]) => h`<th class="r" title="${nome}">${cod}</th>`)}<th class="r">Total</th></tr></thead><tbody>
           ${produtos.map((p) => h`<tr><td><span class="clr">${p.nome}</span><span class="sub">${[p.codigo, p.categoria].filter(Boolean).join(' · ')}</span></td>
-            ${tamanhos.map(([cod]) => { const c = p.cel[cod]; return c ? h`<td class="r"><button type="button" class="cel lv-${c.nivel}" data-var="${c.variacao_id}" title="${c.quantidade} em estoque · ${c.reservado} reservado(s) · mínimo ${c.minimo}${c.a_caminho ? ` · ${c.a_caminho} a caminho${c.proxima_previsao ? ' (previsão ' + dataCurta(c.proxima_previsao) + ')' : ''}` : ''}" ${ctx.pode.admin ? '' : raw('tabindex="-1"')}>${c.disponivel}</button>${c.a_caminho ? h`<span class="sub" style="color:var(--azul,#2563eb);white-space:nowrap" title="A caminho">+${c.a_caminho}${c.proxima_previsao ? ' · ' + dataCurta(c.proxima_previsao) : ''}</span>` : ''}</td>` : h`<td class="r"><span class="cel lv-na">—</span></td>`; })}
+            ${tamanhos.map(([cod]) => { const c = p.cel[cod]; return c ? h`<td class="r"><button type="button" class="cel ${c.nao_repor ? 'lv-nr' : 'lv-' + c.nivel}" data-var="${c.variacao_id}" title="${c.quantidade} em estoque · ${c.reservado} reservado(s) · ${c.nao_repor ? 'não repor' : 'mínimo ' + c.minimo}${c.a_caminho ? ` · ${c.a_caminho} a caminho${c.proxima_previsao ? ' (previsão ' + dataCurta(c.proxima_previsao) + ')' : ''}` : ''}" ${ctx.pode.admin ? '' : raw('tabindex="-1"')}>${c.disponivel}</button>${c.a_caminho ? h`<span class="sub" style="color:var(--azul,#2563eb);white-space:nowrap" title="A caminho">+${c.a_caminho}${c.proxima_previsao ? ' · ' + dataCurta(c.proxima_previsao) : ''}</span>` : ''}</td>` : h`<td class="r"><span class="cel lv-na">—</span></td>`; })}
             <td class="r clr">${Object.values(p.cel).reduce((a, c) => a + c.disponivel, 0)}</td></tr>`)}
         </tbody></table></div>` : vazio(f.alertas ? 'Nenhum item abaixo do mínimo.' : 'Nenhum produto encontrado.')}
-        <div class="legenda"><span><span class="cel lv-ok" style="cursor:default">4</span> ok</span><span><span class="cel lv-baixo" style="cursor:default">1</span> abaixo do mínimo</span><span><span class="cel lv-zerado" style="cursor:default">0</span> zerado ou negativo (vendido sem estoque)</span><span style="color:var(--azul,#2563eb)">+2 · 28/11 = a caminho e previsão de chegada</span>${ctx.pode.admin ? h`<span class="mut">Clique no número para ajustar.</span>` : ''}</div>
+        <div class="legenda"><span><span class="cel lv-ok" style="cursor:default">4</span> ok</span><span><span class="cel lv-baixo" style="cursor:default">1</span> abaixo do mínimo</span><span><span class="cel lv-zerado" style="cursor:default">0</span> zerado ou negativo (vendido sem estoque)</span><span><span class="cel lv-nr" style="cursor:default">1</span> não repor (vende até acabar, fora do "O que pedir")</span><span style="color:var(--azul,#2563eb)">+2 · 28/11 = a caminho e previsão de chegada</span>${ctx.pode.admin ? h`<span class="mut">Clique no número para ajustar.</span>` : ''}</div>
       </div>`);
   }
   corpo.addEventListener('click', async (e) => {
@@ -96,6 +96,10 @@ async function ajustar(l) {
         <label class="lbl">Quantidade<input class="inp" name="qtd" type="number" min="0" value="0"></label>
         <label class="lbl" style="grid-column:1/-1">Motivo<input class="inp" name="motivo" placeholder="Ex.: contagem, avaria, devolução, mostruário" maxlength="200"></label>
         <label class="lbl">Estoque mínimo<input class="inp" name="minimo" type="number" min="0" value="${l.minimo}"></label>
+        <label class="lbl" style="grid-column:1/-1;display:flex;gap:10px;align-items:flex-start;cursor:pointer">
+          <input type="checkbox" name="nao_repor" ${l.nao_repor ? raw('checked') : ''} style="margin-top:3px">
+          <span><span class="clr">Não repor</span><span class="sub" style="display:block">Vende o que tem e não pede mais à fábrica. Sai da lista "O que pedir" e dos alertas de estoque baixo.</span></span>
+        </label>
       </div>`,
     async aoConfirmar(f) {
       const qtd = Number(f.get('qtd')) || 0;
@@ -106,6 +110,8 @@ async function ajustar(l) {
         await painel.estoque.ajustar(l.variacao_id, qtd * Number(f.get('tipo')), String(f.get('motivo')).trim());
       }
       if (Number.isFinite(minimo) && minimo !== l.minimo) await painel.estoque.definirMinimo(l.variacao_id, minimo);
+      const naoRepor = f.get('nao_repor') === 'on';
+      if (naoRepor !== !!l.nao_repor) await painel.estoque.definirNaoRepor(l.variacao_id, naoRepor);
       toast('Estoque atualizado.', 'ok');
     }
   });
@@ -116,6 +122,7 @@ const emCaixas = (l, n) => { const m = Math.max(1, Number(l.multiplo_compra) || 
 
 // ---------------------------------------------------------------------
 // O que pedir: o que precisa ser comprado, já descontando o que está a caminho.
+// Itens marcados "não repor" ficam de fora.
 // Sugestão = estoque mínimo + vendas dos últimos 30 dias − disponível − a caminho,
 // arredondada para cima até a caixa fechada quando o produto é comprado em caixa.
 async function comprar(corpo, ctx) {
@@ -126,7 +133,7 @@ async function comprar(corpo, ctx) {
   const sugestao = (l) => emCaixas(l, Math.max(0, (l.minimo || 0) + (l.vendidos_30d || 0) - l.disponivel - (l.a_caminho || 0)));
   async function carregar() {
     try {
-      linhas = (await painel.estoque.matriz()).filter((l) => l.ativo && sugestao(l) > 0);
+      linhas = (await painel.estoque.matriz()).filter((l) => l.ativo && !l.nao_repor && sugestao(l) > 0);
       // primeiro o que já foi vendido sem estoque, depois a maior sugestão
       linhas.sort((a, b) => Number(b.disponivel < 0) - Number(a.disponivel < 0) || sugestao(b) - sugestao(a) || a.produto.localeCompare(b.produto));
       linhas.forEach((l) => marcados.add(l.variacao_id));
@@ -154,7 +161,7 @@ async function comprar(corpo, ctx) {
             ${ctx.pode.admin ? h`<button class="btn btn-g" data-pedir ${selecionados.length ? '' : raw('disabled')}>${icp.mais()} Criar pedido com ${selecionados.length} item(ns)</button>` : ''}
           </div>
         </div>
-        <p class="mut" style="margin:0;font-size:13px">Sugestão = estoque mínimo + vendas dos últimos 30 dias − disponível − o que já está a caminho (produtos comprados em caixa são arredondados para a caixa fechada). Ajuste a quantidade antes de criar o pedido.</p>
+        <p class="mut" style="margin:0;font-size:13px">Sugestão = estoque mínimo + vendas dos últimos 30 dias − disponível − o que já está a caminho (produtos comprados em caixa são arredondados para a caixa fechada). Itens marcados como "não repor" não aparecem aqui. Ajuste a quantidade antes de criar o pedido.</p>
         ${lista.length ? h`<div class="tabela"><table class="tbl"><thead><tr><th style="width:32px"><input type="checkbox" data-todos aria-label="Marcar todos" ${lista.every((l) => marcados.has(l.variacao_id)) ? raw('checked') : ''}></th><th>Produto</th><th>Tam.</th><th class="r">Estoque</th><th class="r">Reserv.</th><th class="r">Disp.</th><th class="r">A caminho</th><th class="r">Vend. 30d</th><th class="r">Mín.</th><th class="r">Pedir</th></tr></thead><tbody>
           ${lista.map((l) => h`<tr>
             <td><input type="checkbox" data-marca="${l.variacao_id}" ${marcados.has(l.variacao_id) ? raw('checked') : ''} aria-label="Incluir no pedido"></td>
