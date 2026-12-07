@@ -226,7 +226,8 @@ export const painel = {
   /** Metas e comissões do mês ('AAAA-MM-01'); vazio = mês atual */
   metas: (mes = null) => supabase.rpc('painel_metas', { p_mes: mes }).then(ok),
 
-  equipe: () => supabase.from('perfis').select('id, nome, email, papel, ativo, comissao_percentual').order('nome').then(ok),
+  equipe: () => supabase.from('perfis').select('id, nome, email, papel, ativo, comissao_percentual, permissoes').order('nome').then(ok),
+  acessos: () => supabase.rpc('meus_acessos').then(ok),
   /** Gerente/admin: papel, ativo, nome e % de comissão de alguém da equipe */
   salvarPerfil: (id, campos) => supabase.from('perfis').update(campos).eq('id', id).select().single().then(ok),
 

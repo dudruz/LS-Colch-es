@@ -19,7 +19,7 @@ async function lista(el, ctx) {
   const base = await ctx.base();
   el.innerHTML = String(h`
     <div class="cabeca"><div><h1>Produtos</h1><p>O que estiver “No site” aparece no catálogo. Preço de campanha vale enquanto a campanha estiver ativa.</p></div>
-      ${ctx.pode.admin ? h`<a class="btn btn-g" href="#/produtos/novo">${icp.mais()} Novo produto</a>` : ''}</div>
+      ${ctx.pode.editar('produtos') ? h`<a class="btn btn-g" href="#/produtos/novo">${icp.mais()} Novo produto</a>` : ''}</div>
     <div class="card pilha">
       <div class="hd">
         <div class="chips"><button class="chip" data-cat="" aria-pressed="true">Todos</button>${base.categorias.map((c) => h`<button class="chip" data-cat="${c.id}" aria-pressed="false">${c.nome}</button>`)}</div>
@@ -53,8 +53,8 @@ async function lista(el, ctx) {
           <td class="r">${vars.map((v) => v.tamanho_codigo).join(' ') || '—'}</td>
           <td class="r ${est <= 0 ? 'alerta-txt' : ''}">${est}</td>
           <td>${p.selo ? h`<span class="tag o-instagram">${ROT.selos[p.selo]}</span>` : ''}${p.na_campanha ? h` <span class="tag o-site">campanha</span>` : ''}</td>
-          <td><button type="button" class="btn btn-i" data-destaque="${p.id}" aria-pressed="${String(p.destaque_home)}" title="Destaque na home" style="${p.destaque_home ? 'color:var(--ouro);border-color:var(--ouro)' : ''}" ${ctx.pode.admin ? '' : raw('disabled')}>${icp.estrela()}</button></td>
-          <td><button type="button" class="sw" role="switch" aria-checked="${String(p.visivel_site)}" data-site="${p.id}" aria-label="Mostrar no site" ${ctx.pode.admin ? '' : raw('disabled')}><span class="trk"></span></button></td>
+          <td><button type="button" class="btn btn-i" data-destaque="${p.id}" aria-pressed="${String(p.destaque_home)}" title="Destaque na home" style="${p.destaque_home ? 'color:var(--ouro);border-color:var(--ouro)' : ''}" ${ctx.pode.editar('produtos') ? '' : raw('disabled')}>${icp.estrela()}</button></td>
+          <td><button type="button" class="sw" role="switch" aria-checked="${String(p.visivel_site)}" data-site="${p.id}" aria-label="Mostrar no site" ${ctx.pode.editar('produtos') ? '' : raw('disabled')}><span class="trk"></span></button></td>
         </tr>`;
       })}</tbody></table></div>
       <p class="mut" style="margin:12px 0 0;font-size:12px">${vis.length} produto(s) · ${vis.filter((p) => p.visivel_site).length} no site</p>`);
@@ -95,7 +95,7 @@ async function editor(el, ctx, id) {
     [base, p] = await Promise.all([ctx.base(), id ? painel.produtos.obter(id) : Promise.resolve(null)]);
   } catch (err) { el.innerHTML = String(erroBloco(err)); return; }
   p = p || { nome: '', indicado_para: [], produto_variacoes: [], produto_midias: [], produto_ficha: [], produto_camadas: [], visivel_site: false, firmeza: 3 };
-  const so = !ctx.pode.admin;
+  const so = !ctx.pode.editar('produtos');
   const dis = so ? raw('disabled') : '';
   const varPor = Object.fromEntries(p.produto_variacoes.map((v) => [v.tamanho_codigo, v]));
   const midias = () => [...p.produto_midias].sort((a, b) => (b.capa - a.capa) || a.ordem - b.ordem);

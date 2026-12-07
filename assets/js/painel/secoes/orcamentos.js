@@ -30,7 +30,7 @@ export default async function orcamentos(el, ctx) {
   const f = { busca: '', status: '' };
   el.innerHTML = String(h`
     <div class="cabeca"><div><h1>Orçamentos</h1><p>Monte o orçamento com os preços do cadastro, copie a mensagem pro WhatsApp e gere o PDF.</p></div>
-      ${ctx.pode.vender ? h`<button class="btn btn-g" data-acao="novo">${icp.mais()} Novo orçamento</button>` : ''}</div>
+      ${ctx.pode.editar('orcamentos') ? h`<button class="btn btn-g" data-acao="novo">${icp.mais()} Novo orçamento</button>` : ''}</div>
     <div class="hd" style="gap:12px;flex-wrap:wrap">
       <div class="seg" role="tablist">${[['', 'Todos'], ...Object.entries(STATUS).filter(([k]) => k !== 'rascunho')].map(([k, t]) => h`<button class="sb" data-status="${k}" aria-selected="${String(k === '')}">${t}</button>`)}</div>
       <label class="busca" style="min-width:240px"><span class="sr">Buscar</span>${icp.busca()}<input class="inp" type="search" data-busca placeholder="Buscar cliente"></label>
@@ -133,7 +133,7 @@ export async function novoOrcamento(ctx, aoSalvar = () => {}, pre = {}) {
       </div>
       ${ex ? h`<label class="lbl">Status do orçamento<select class="inp" name="status">${Object.entries(STATUS).map(([k, t]) => h`<option value="${k}" ${ex.status === k ? raw('selected') : ''}>${t}</option>`)}</select></label>` : ''}
       <p class="alerta-txt" data-erro role="alert" hidden style="margin:0"></p>
-      ${ctx.pode.vender ? h`<button class="btn btn-g" type="submit">${ex ? 'Salvar alterações' : 'Salvar orçamento'}</button>` : ''}
+      ${ctx.pode.editar('orcamentos') ? h`<button class="btn btn-g" type="submit">${ex ? 'Salvar alterações' : 'Salvar orçamento'}</button>` : ''}
     </form>`);
 
   const form = $('form', g.corpo);

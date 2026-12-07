@@ -26,7 +26,7 @@ export default async function metas(el, ctx) {
     $('[data-titulo]', el).textContent = nomeMes(mes);
     corpo.innerHTML = String(carregando());
     try {
-      [dados, regras] = await Promise.all([painel.metas(mes), ctx.pode.admin ? painel.metasConfig.regras() : Promise.resolve(null)]);
+      [dados, regras] = await Promise.all([painel.metas(mes), ctx.pode.editar('metas') ? painel.metasConfig.regras() : Promise.resolve(null)]);
       render();
     } catch (err) { corpo.innerHTML = String(erroBloco(err)); }
   }
@@ -39,7 +39,7 @@ export default async function metas(el, ctx) {
     const pendentes = d.comissoes_mes_anterior.filter((c) => !c.pago && c.comissao > 0);
     corpo.innerHTML = String(h`
       ${l ? h`<div class="card realce">
-        <div class="hd"><span class="rot">Meta da loja</span>${ctx.pode.admin ? h`<button class="lnk" data-acao="editar">${icp.editar()} Editar metas do mês</button>` : ''}</div>
+        <div class="hd"><span class="rot">Meta da loja</span>${ctx.pode.editar('metas') ? h`<button class="lnk" data-acao="editar">${icp.editar()} Editar metas do mês</button>` : ''}</div>
         <div class="row" style="margin-top:12px;align-items:center">
           <div class="pilha" style="flex:2 1 380px">
             <div><span class="num" style="font-size:48px">${fmt.reais(l.realizado)}</span><span class="mut"> ${l.meta ? 'de ' + fmt.reais(l.meta) : '· sem meta definida'}</span></div>
@@ -89,7 +89,7 @@ export default async function metas(el, ctx) {
       </div>
 
       <div class="card"><div class="hd"><div><span class="rot">Comissões de ${nomeMes(mesAnt)}</span><p class="mut" style="margin:4px 0 0;font-size:13px">Pagamento no dia ${rg.dia_pagamento} de ${nomeMes(d.mes)}.</p></div>
-        ${ctx.pode.admin && pendentes.length ? h`<button class="btn btn-g btn-p" data-acao="pagar">${icp.check()} Marcar ${pendentes.length} como paga(s)</button>` : ''}</div>
+        ${ctx.pode.editar('metas') && pendentes.length ? h`<button class="btn btn-g btn-p" data-acao="pagar">${icp.check()} Marcar ${pendentes.length} como paga(s)</button>` : ''}</div>
         ${d.comissoes_mes_anterior.length ? h`<div class="tabela"><table class="tbl" style="margin-top:12px"><thead><tr><th>Vendedor</th><th class="r">Vendido</th><th class="r">Meta</th><th class="r">Taxa</th><th class="r">Comissão</th><th>Situação</th></tr></thead><tbody>
           ${d.comissoes_mes_anterior.map((c) => h`<tr><td>${c.nome}</td><td class="r">${fmt.reais(c.realizado)}</td><td class="r">${c.meta ? fmt.reais(c.meta) : '—'}</td><td class="r">${fmt.pct(c.taxa)}</td><td class="r clr">${fmt.reaisCentavos(c.comissao)}</td><td>${c.pago ? h`<span class="pill st-ok">Paga</span>` : h`<span class="pill st-wait">A pagar</span>`}</td></tr>`)}
           <tr><td class="clr" style="font-weight:600">Total</td><td class="r clr">${fmt.reais(d.comissoes_mes_anterior.reduce((a, c) => a + Number(c.realizado), 0))}</td><td></td><td></td><td class="r clr" style="font-weight:600">${fmt.reaisCentavos(d.comissoes_mes_anterior.reduce((a, c) => a + Number(c.comissao), 0))}</td><td></td></tr>

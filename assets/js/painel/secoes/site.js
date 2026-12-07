@@ -8,7 +8,7 @@ const ABAS = [['banners', 'Banners do topo'], ['campanha', 'Campanha'], ['depoim
 
 export default async function site(el, ctx) {
   const aba = ABAS.some(([k]) => k === ctx.params[0]) ? ctx.params[0] : 'banners';
-  const so = !ctx.pode.admin;
+  const so = !ctx.pode.editar('site');
   el.innerHTML = String(h`
     <div class="cabeca"><div><h1>Gestão do site</h1><p>As mudanças aparecem no site em até 5 minutos (cache do navegador do visitante).</p></div><a class="btn" href="../index.html" target="_blank" rel="noopener">${icp.olho()} Ver site</a></div>
     <div class="seg" role="tablist">${ABAS.map(([k, t]) => h`<a class="sb" role="tab" href="#/site${k === 'banners' ? '' : '/' + k}" aria-selected="${String(aba === k)}" style="display:inline-flex;align-items:center;text-decoration:none">${t}</a>`)}</div>

@@ -12,7 +12,7 @@ export default async function estoque(el, ctx) {
   const aba = ['comprar', 'pedidos', 'movimentos'].includes(ctx.params[0]) ? ctx.params[0] : 'matriz';
   el.innerHTML = String(h`
     <div class="cabeca"><div><h1>Estoque</h1><p>Disponível = em estoque menos o que já está reservado em vendas a entregar.</p></div>
-      ${ctx.pode.admin ? h`<button class="btn btn-g" data-acao="pedido">${icp.mais()} Pedido à fábrica</button>` : ''}</div>
+      ${ctx.pode.editar('estoque') ? h`<button class="btn btn-g" data-acao="pedido">${icp.mais()} Pedido à fábrica</button>` : ''}</div>
     <div class="seg" role="tablist">
       ${[['matriz', 'Estoque por tamanho'], ['comprar', 'O que pedir'], ['pedidos', 'Pedidos à fábrica'], ['movimentos', 'Movimentações']].map(([k, t]) => h`<a class="sb" role="tab" href="#/estoque${k === 'matriz' ? '' : '/' + k}" aria-selected="${String(aba === k)}" style="display:inline-flex;align-items:center;text-decoration:none">${t}</a>`)}
     </div>
@@ -67,10 +67,10 @@ async function matriz(corpo, ctx) {
         </div>
         ${produtos.length ? h`<div class="tabela"><table class="tbl"><thead><tr><th>Produto</th>${tamanhos.map(([cod, nome]) => h`<th class="r" title="${nome}">${cod}</th>`)}<th class="r">Total</th></tr></thead><tbody>
           ${produtos.map((p) => h`<tr><td><span class="clr">${p.nome}</span><span class="sub">${[p.codigo, p.categoria].filter(Boolean).join(' · ')}</span></td>
-            ${tamanhos.map(([cod]) => { const c = p.cel[cod]; return c ? h`<td class="r"><button type="button" class="cel ${c.nao_repor ? 'lv-nr' : 'lv-' + c.nivel}" data-var="${c.variacao_id}" title="${c.quantidade} em estoque · ${c.reservado} reservado(s) · ${c.nao_repor ? 'não repor' : 'mínimo ' + c.minimo}${c.a_caminho ? ` · ${c.a_caminho} a caminho${c.proxima_previsao ? ' (previsão ' + dataCurta(c.proxima_previsao) + ')' : ''}` : ''}" ${ctx.pode.admin ? '' : raw('tabindex="-1"')}>${c.disponivel}</button>${c.a_caminho ? h`<span class="sub" style="color:var(--azul,#2563eb);white-space:nowrap" title="A caminho">+${c.a_caminho}${c.proxima_previsao ? ' · ' + dataCurta(c.proxima_previsao) : ''}</span>` : ''}</td>` : h`<td class="r"><span class="cel lv-na">—</span></td>`; })}
+            ${tamanhos.map(([cod]) => { const c = p.cel[cod]; return c ? h`<td class="r"><button type="button" class="cel ${c.nao_repor ? 'lv-nr' : 'lv-' + c.nivel}" data-var="${c.variacao_id}" title="${c.quantidade} em estoque · ${c.reservado} reservado(s) · ${c.nao_repor ? 'não repor' : 'mínimo ' + c.minimo}${c.a_caminho ? ` · ${c.a_caminho} a caminho${c.proxima_previsao ? ' (previsão ' + dataCurta(c.proxima_previsao) + ')' : ''}` : ''}" ${ctx.pode.editar('estoque') ? '' : raw('tabindex="-1"')}>${c.disponivel}</button>${c.a_caminho ? h`<span class="sub" style="color:var(--azul,#2563eb);white-space:nowrap" title="A caminho">+${c.a_caminho}${c.proxima_previsao ? ' · ' + dataCurta(c.proxima_previsao) : ''}</span>` : ''}</td>` : h`<td class="r"><span class="cel lv-na">—</span></td>`; })}
             <td class="r clr">${Object.values(p.cel).reduce((a, c) => a + c.disponivel, 0)}</td></tr>`)}
         </tbody></table></div>` : vazio(f.alertas ? 'Nenhum item abaixo do mínimo.' : 'Nenhum produto encontrado.')}
-        <div class="legenda"><span><span class="cel lv-ok" style="cursor:default">4</span> ok</span><span><span class="cel lv-baixo" style="cursor:default">1</span> abaixo do mínimo</span><span><span class="cel lv-zerado" style="cursor:default">0</span> zerado ou negativo (vendido sem estoque)</span><span><span class="cel lv-nr" style="cursor:default">1</span> não repor (vende até acabar, fora do "O que pedir")</span><span style="color:var(--azul,#2563eb)">+2 · 28/11 = a caminho e previsão de chegada</span>${ctx.pode.admin ? h`<span class="mut">Clique no número para ajustar.</span>` : ''}</div>
+        <div class="legenda"><span><span class="cel lv-ok" style="cursor:default">4</span> ok</span><span><span class="cel lv-baixo" style="cursor:default">1</span> abaixo do mínimo</span><span><span class="cel lv-zerado" style="cursor:default">0</span> zerado ou negativo (vendido sem estoque)</span><span><span class="cel lv-nr" style="cursor:default">1</span> não repor (vende até acabar, fora do "O que pedir")</span><span style="color:var(--azul,#2563eb)">+2 · 28/11 = a caminho e previsão de chegada</span>${ctx.pode.editar('estoque') ? h`<span class="mut">Clique no número para ajustar.</span>` : ''}</div>
       </div>`);
   }
   corpo.addEventListener('click', async (e) => {
@@ -78,7 +78,7 @@ async function matriz(corpo, ctx) {
     if (cat) { f.categoria = cat.dataset.cat; return render(); }
     if (e.target.closest('[data-alertas]')) { f.alertas = !f.alertas; return render(); }
     const cel = e.target.closest('[data-var]');
-    if (cel && ctx.pode.admin) { const l = linhas.find((x) => x.variacao_id === cel.dataset.var); if (l && (await ajustar(l))) carregar(); }
+    if (cel && ctx.pode.editar('estoque')) { const l = linhas.find((x) => x.variacao_id === cel.dataset.var); if (l && (await ajustar(l))) carregar(); }
   });
   corpo.addEventListener('input', debounce((e) => { if (e.target.matches('[data-busca]')) { f.busca = e.target.value; render(); $('[data-busca]', corpo)?.focus(); const i = $('[data-busca]', corpo); if (i) i.setSelectionRange(i.value.length, i.value.length); } }, 300));
   await carregar();
@@ -158,7 +158,7 @@ async function comprar(corpo, ctx) {
           <div class="chips"><button class="chip" data-cat="" aria-pressed="${String(!f.categoria)}">Todas</button>${categorias.map((c) => h`<button class="chip" data-cat="${c}" aria-pressed="${String(f.categoria === c)}">${c}</button>`)}</div>
           <div style="display:flex;gap:10px;flex-wrap:wrap">
             <button class="btn" data-csv>Baixar lista (CSV)</button>
-            ${ctx.pode.admin ? h`<button class="btn btn-g" data-pedir ${selecionados.length ? '' : raw('disabled')}>${icp.mais()} Criar pedido com ${selecionados.length} item(ns)</button>` : ''}
+            ${ctx.pode.editar('estoque') ? h`<button class="btn btn-g" data-pedir ${selecionados.length ? '' : raw('disabled')}>${icp.mais()} Criar pedido com ${selecionados.length} item(ns)</button>` : ''}
           </div>
         </div>
         <p class="mut" style="margin:0;font-size:13px">Sugestão = estoque mínimo + vendas dos últimos 30 dias − disponível − o que já está a caminho (produtos comprados em caixa são arredondados para a caixa fechada). Itens marcados como "não repor" não aparecem aqui. Ajuste a quantidade antes de criar o pedido.</p>
@@ -226,14 +226,14 @@ async function pedidos(corpo, ctx) {
         <div class="hd"><div><span class="rot">Pedido ${p.codigo || ''}</span><h2 class="ttl" style="margin-top:4px">${itens.reduce((a, i) => a + i.quantidade, 0)} peça(s) · feito em ${fmt.data(p.feito_em + 'T12:00:00Z')}</h2>
           <span class="mut" style="font-size:13px">${p.status === 'recebido' ? `Recebido em ${fmt.data(p.recebido_em + 'T12:00:00Z')}` : p.previsao ? `Previsão de chegada: ${fmt.data(p.previsao + 'T12:00:00Z')}` : 'Sem previsão'}</span>
           ${EM_ROTA.includes(p.status) && p.previsao && p.previsao < hoje ? h` <span class="pill st-warn">Atrasado</span>` : ''}
-          ${ctx.pode.admin && EM_ROTA.includes(p.status) ? h` <button type="button" class="lnk" data-previsao="${p.id}" data-atual="${p.previsao || ''}" style="font-size:13px">Alterar previsão</button>` : ''}</div>
+          ${ctx.pode.editar('estoque') && EM_ROTA.includes(p.status) ? h` <button type="button" class="lnk" data-previsao="${p.id}" data-atual="${p.previsao || ''}" style="font-size:13px">Alterar previsão</button>` : ''}</div>
           ${p.status === 'cancelado' ? h`<span class="pill st-mute">Cancelado</span>` : h`<div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">${PASSOS.map((s, i) => h`<span style="display:inline-flex;align-items:center;gap:6px;font-size:12px" class="${i <= passo ? 'clr' : 'mut'}"><span class="passo ${i <= passo ? 'on' : ''}">${i + 1}</span>${ROT.pedidos[s]}</span>`)}</div>`}
         </div>
         <div class="tabela"><table class="tbl"><thead><tr><th>Produto</th><th>Tamanho</th><th>SKU</th><th class="r">Qtd.</th></tr></thead><tbody>
           ${itens.map((i) => h`<tr><td>${i.produto_variacoes?.produtos?.nome || '—'}</td><td>${i.produto_variacoes?.tamanho_codigo || ''}</td><td class="mut">${i.produto_variacoes?.sku || ''}</td><td class="r">${i.quantidade}</td></tr>`)}
         </tbody></table></div>
         ${p.observacao ? h`<p class="mut" style="margin:0;font-size:13px">${p.observacao}</p>` : ''}
-        ${ctx.pode.admin && !['recebido', 'cancelado'].includes(p.status) ? h`<div style="display:flex;gap:10px;flex-wrap:wrap">
+        ${ctx.pode.editar('estoque') && !['recebido', 'cancelado'].includes(p.status) ? h`<div style="display:flex;gap:10px;flex-wrap:wrap">
           ${passo < 2 ? h`<button class="btn btn-p" data-avancar="${p.id}" data-para="${PASSOS[passo + 1]}">Marcar como ${ROT.pedidos[PASSOS[passo + 1]].toLowerCase()}</button>` : ''}
           <button class="btn btn-g btn-p" data-receber="${p.id}">${icp.check()} Recebi a mercadoria</button>
           <button class="btn btn-perigo btn-p" data-cancelar="${p.id}">Cancelar pedido</button></div>` : ''}

@@ -20,7 +20,7 @@ export default async function entregas(el, ctx) {
 
   el.innerHTML = String(h`
     <div class="cabeca"><div><h1>Entregas e agenda</h1><p>Marque a entrega como concluída para dar baixa no estoque automaticamente.</p></div>
-      <div style="display:flex;gap:10px;flex-wrap:wrap"><button class="btn" data-acao="frete">${icp.mapa()} Calcular frete</button>${ctx.pode.vender ? h`<button class="btn btn-g" data-acao="agendar">${icp.mais()} Agendar</button>` : ''}</div></div>
+      <div style="display:flex;gap:10px;flex-wrap:wrap"><button class="btn" data-acao="frete">${icp.mapa()} Calcular frete</button>${ctx.pode.editar('entregas') ? h`<button class="btn btn-g" data-acao="agendar">${icp.mais()} Agendar</button>` : ''}</div></div>
     <div class="card pilha">
       <div class="hd">
         <div style="display:flex;align-items:center;gap:8px"><button class="btn btn-i" data-semana="-7" aria-label="Semana anterior">${icp.esq()}</button><button class="btn btn-p" data-semana="0">Hoje</button><button class="btn btn-i" data-semana="7" aria-label="Próxima semana">${icp.dir()}</button><h2 class="ttl" data-titulo style="margin-left:8px"></h2></div>
@@ -80,7 +80,7 @@ export default async function entregas(el, ctx) {
             <select class="inp" data-status="${e.id}" style="width:auto;height:36px;font-size:13px" ${e.status === 'concluida' || !ctx.pode.entregar ? raw('disabled') : ''} aria-label="Status">${opcoes({ agendada: 'Agendada', em_rota: 'Em rota', reagendar: 'Reagendar', ...(e.status === 'concluida' ? { concluida: 'Concluída' } : {}) }, e.status)}</select>
             ${zap ? h`<a class="btn btn-i" href="${zap}" target="_blank" rel="noopener" aria-label="WhatsApp do cliente" title="WhatsApp">${icp.zap()}</a>` : ''}
             ${e.tipo !== 'retirada' ? h`<a class="btn btn-i" href="${mapa(e)}" target="_blank" rel="noopener" aria-label="Ver no mapa" title="Mapa">${icp.mapa()}</a>` : ''}
-            ${ctx.pode.vender ? h`<button class="btn btn-i" data-subir="${i}" ${i === 0 ? raw('disabled') : ''} aria-label="Subir na rota">${icp.cima()}</button><button class="btn btn-i" data-descer="${i}" ${i === doDia.length - 1 ? raw('disabled') : ''} aria-label="Descer na rota">${icp.baixo()}</button>` : ''}
+            ${ctx.pode.editar('entregas') ? h`<button class="btn btn-i" data-subir="${i}" ${i === 0 ? raw('disabled') : ''} aria-label="Subir na rota">${icp.cima()}</button><button class="btn btn-i" data-descer="${i}" ${i === doDia.length - 1 ? raw('disabled') : ''} aria-label="Descer na rota">${icp.baixo()}</button>` : ''}
           </span>
         </li>`;
       })}</ul>` : vazio('Nenhuma entrega ou retirada neste dia.')}`);
@@ -116,7 +116,7 @@ export default async function entregas(el, ctx) {
     const c = t.closest('[data-concluir]');
     if (c) { ev.preventDefault(); return concluir(c.dataset.concluir, c); }
     const en = t.closest('[data-entrega]');
-    if (en) { const e = lista.find((x) => x.id === en.dataset.entrega); if (e && ctx.pode.vender && (await agendarEntrega(ctx, {}, e))) carregar(); return; }
+    if (en) { const e = lista.find((x) => x.id === en.dataset.entrega); if (e && ctx.pode.editar('entregas') && (await agendarEntrega(ctx, {}, e))) carregar(); return; }
     if (t.closest('[data-acao="frete"]')) return calculadoraFrete(ctx);
     if (t.closest('[data-acao="agendar"]')) { if (await agendarEntrega(ctx, { quando: dia })) carregar(); return; }
     const sub = t.closest('[data-subir]'), des = t.closest('[data-descer]');

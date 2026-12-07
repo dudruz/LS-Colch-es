@@ -55,7 +55,7 @@ async function funil(el, ctx, abas, abrirId = null) {
 
   el.innerHTML = String(h`
     <div class="cabeca"><div><h1>CRM e leads</h1><p>Arraste o card para mudar a etapa. Leads do site entram sozinhos em “Novo”.</p></div>
-      ${ctx.pode.vender ? h`<button class="btn btn-g" data-acao="novo-lead">${icp.mais()} Novo lead</button>` : ''}</div>
+      ${ctx.pode.editar('crm') ? h`<button class="btn btn-g" data-acao="novo-lead">${icp.mais()} Novo lead</button>` : ''}</div>
     <div class="hd">${abas}
       <div style="display:flex;gap:10px;flex-wrap:wrap">
         <label class="busca"><span class="sr">Buscar</span>${icp.busca()}<input class="inp" type="search" data-f="busca" placeholder="Buscar cliente" style="width:220px"></label>
@@ -69,7 +69,7 @@ async function funil(el, ctx, abas, abrirId = null) {
 
   function card(l) {
     const atrasado = l.proximo_contato && new Date(l.proximo_contato) < new Date() && !['vendido', 'perdido'].includes(l.etapa);
-    return h`<button type="button" class="lead" draggable="${ctx.pode.vender}" data-lead="${l.id}">
+    return h`<button type="button" class="lead" draggable="${ctx.pode.editar('crm')}" data-lead="${l.id}">
       <span class="hd" style="gap:8px"><span class="clr" style="font-weight:600;font-size:14px">${l.cliente}</span>${tagOrigem(l.origem)}</span>
       ${l.campanha_trafego ? h`<span class="mut" style="font-size:12px">${icp.trafego(13)} ${l.campanha_trafego}</span>` : ''}
       ${l.etapa === 'novo' && !l.primeiro_contato_em && horas(l.criado_em) >= 1 ? h`<span class="alerta-txt" style="font-size:12px;font-weight:600">Sem 1º contato há ${tempo(l.criado_em).replace('há ', '')}</span>` : ''}
@@ -178,7 +178,7 @@ async function detalheLead(ctx, lead, vendedores, campanhas, { carregar, mover }
     try { ficha = await painel.clientes.ficha(lead.cliente_id); } catch { /* segue sem linha do tempo */ }
     const zap = zapCliente(lead.whatsapp, `Olá, ${lead.cliente.split(' ')[0]}! Aqui é da LS Colchões. Recebemos seu contato e vou te ajudar a escolher.`);
     const utm = lead.utm ? Object.entries(lead.utm).map(([k, v]) => `${k.replace('utm_', '')}: ${v}`).join(' · ') : '';
-    const pode = ctx.pode.vender;
+    const pode = ctx.pode.editar('crm');
     g.corpo.innerHTML = String(h`
       <div class="hd"><span>${tagOrigem(lead.origem)} <span class="mut" style="font-size:13px">· entrou ${fmt.dataHora(lead.criado_em)}</span></span>
         ${zap ? h`<a class="btn btn-g btn-p" href="${zap}" target="_blank" rel="noopener" data-acao="zap">${icp.zap()} Chamar no WhatsApp</a>` : ''}</div>
@@ -241,7 +241,7 @@ async function detalheLead(ctx, lead, vendedores, campanhas, { carregar, mover }
   });
   g.corpo.addEventListener('click', async (e) => {
     const a = e.target.closest('[data-acao]')?.dataset.acao;
-    if (a === 'zap' && ctx.pode.vender && (!lead.primeiro_contato_em || lead.etapa === 'novo')) {
+    if (a === 'zap' && ctx.pode.editar('crm') && (!lead.primeiro_contato_em || lead.etapa === 'novo')) {
       painel.leads.registrarContato(lead.id).then(() => {
         lead.primeiro_contato_em = lead.primeiro_contato_em || new Date().toISOString();
         if (lead.etapa === 'novo') lead.etapa = 'atendimento';
@@ -359,7 +359,7 @@ async function fichaCliente(el, ctx, id, abas) {
       <div class="hd">${abas}</div>
       <div class="cabeca"><div><h1>${c.nome}</h1><p>${[c.whatsapp, c.email, c.cpf ? 'CPF ' + c.cpf : null, [c.logradouro, c.numero].filter(Boolean).join(', '), c.bairro, c.cidade].filter(Boolean).join(' · ') || 'Sem contato cadastrado'}</p></div>
         <div style="display:flex;gap:10px;flex-wrap:wrap">${zap ? h`<a class="btn" href="${zap}" target="_blank" rel="noopener">${icp.zap()} WhatsApp</a>` : ''}
-        ${ctx.pode.vender ? h`<button class="btn" data-acao="editar">${icp.editar()} Editar</button><button class="btn btn-g" data-acao="venda">Nova venda</button>` : ''}</div></div>
+        ${ctx.pode.editar('crm') ? h`<button class="btn" data-acao="editar">${icp.editar()} Editar</button><button class="btn btn-g" data-acao="venda">Nova venda</button>` : ''}</div></div>
       <div class="gk">
         <div class="card kpi"><span class="rot">Total comprado</span><span class="num">${fmt.reais(c.total_gasto)}</span></div>
         <div class="card kpi"><span class="rot">Compras</span><span class="num">${compras.length}</span></div>
@@ -376,7 +376,7 @@ async function fichaCliente(el, ctx, id, abas) {
             ${c.leads.length ? h`<ul class="lst">${c.leads.map((l) => h`<li>${tagOrigem(l.origem)}<span style="flex:1"><span class="clr">${ROT.etapas[l.etapa]}</span><span class="sub">${fmt.data(l.criado_em)}${l.responsavel ? ' · ' + l.responsavel : ''}${l.motivo_perda ? ' · ' + l.motivo_perda : ''}</span></span></li>`)}</ul>` : vazio('Nenhum lead.')}
           </div>
         </div>
-        <div class="card" style="flex:1 1 300px"><div class="hd"><span class="rot">Linha do tempo</span>${ctx.pode.vender ? h`<button class="lnk" data-acao="nota">${icp.mais(14)} Anotar</button>` : ''}</div>
+        <div class="card" style="flex:1 1 300px"><div class="hd"><span class="rot">Linha do tempo</span>${ctx.pode.editar('crm') ? h`<button class="lnk" data-acao="nota">${icp.mais(14)} Anotar</button>` : ''}</div>
           ${c.observacoes ? h`<p class="clr" style="font-size:13px;white-space:pre-wrap">${c.observacoes}</p>` : ''}
           ${c.eventos.length ? h`<ol class="linha-tempo">${c.eventos.map((ev) => h`<li><span class="clr">${ev.descricao}</span><span class="sub">${fmt.dataHora(ev.quando)}${ev.usuario ? ' · ' + ev.usuario : ''}</span></li>`)}</ol>` : h`<p class="mut" style="font-size:13px">Sem registros.</p>`}
         </div>

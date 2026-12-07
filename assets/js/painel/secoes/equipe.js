@@ -1,4 +1,4 @@
-// Equipe e acessos: ativar contas, definir papel e % de comissão individual
+// Equipe e acessos: ativar contas, definir papel, % de comissão e o que cada pessoa vê em cada seção
 import { painel } from '../../api.js';
 import { h, raw, $ } from '../../html.js';
 import { ROT, opcoes, toast, carregando, vazio, erroBloco, iniciais } from '../ui.js';
@@ -12,11 +12,28 @@ const DESCRICAO = {
   parceiro: 'Só Tráfego e campanhas, em modo leitura e sem dados de clientes (ex.: agência de tráfego).'
 };
 
+// Seções controláveis e o padrão de cada papel (espelha acesso_padrao no banco)
+const SECOES = [
+  ['inicio', 'Visão geral'], ['trafego', 'Tráfego'], ['vendas', 'Vendas'], ['orcamentos', 'Orçamentos'], ['crm', 'CRM e leads'],
+  ['entregas', 'Entregas'], ['estoque', 'Estoque'], ['metas', 'Metas'], ['produtos', 'Produtos'], ['site', 'Site']
+];
+const NIVEIS = { nenhum: 'Não vê', ver: 'Vê', editar: 'Vê e edita' };
+const PADRAO = {
+  vendedor: { inicio: 'ver', vendas: 'editar', orcamentos: 'editar', crm: 'editar', entregas: 'editar', estoque: 'ver', metas: 'ver' },
+  entregador: { entregas: 'editar', estoque: 'ver' },
+  leitura: Object.fromEntries(SECOES.map(([k]) => [k, 'ver'])),
+  parceiro: { trafego: 'ver' }
+};
+const padraoDe = (papel, secao) => (['admin', 'gerente'].includes(papel) ? 'editar' : (PADRAO[papel] || {})[secao] || 'nenhum');
+
 export default async function equipe(el, ctx) {
   el.innerHTML = String(h`
     <div class="cabeca"><div><h1>Equipe e acessos</h1><p>Toda conta nova nasce sem acesso. Ative aqui e escolha o papel.</p></div></div>
     <div class="row">
-      <div class="card" style="flex:2 1 560px" data-lista>${carregando()}</div>
+      <div class="pilha" style="flex:2 1 560px;gap:16px">
+        <div class="card" data-lista>${carregando()}</div>
+        <div class="card" data-permissoes></div>
+      </div>
       <aside class="card pilha" style="flex:1 1 280px"><span class="rot">Como adicionar alguém</span>
         <ol style="margin:0;padding-left:18px;display:flex;flex-direction:column;gap:8px;font-size:13px">
           <li>No Supabase, abra <strong class="clr">Authentication → Users → Add user</strong> e convide pelo e-mail.</li>
@@ -28,6 +45,7 @@ export default async function equipe(el, ctx) {
       </aside>
     </div>`);
   const lista = $('[data-lista]', el);
+  const blocoPerm = $('[data-permissoes]', el);
   let pessoas = [];
 
   async function carregar() {
@@ -43,7 +61,33 @@ export default async function equipe(el, ctx) {
         <td class="r"><input class="inp" data-campo="comissao_percentual" type="number" step="0.1" min="0" max="100" value="${p.comissao_percentual ?? ''}" placeholder="padrão" style="height:36px;width:100px" ${['admin', 'gerente', 'vendedor'].includes(p.papel) ? '' : raw('disabled')}></td>
         <td><button type="button" class="sw" role="switch" data-ativo aria-checked="${String(p.ativo)}" ${eu ? raw('disabled') : ''}><span>${p.ativo ? 'Ativo' : 'Inativo'}</span><span class="trk"></span></button></td>
       </tr>`; })}</tbody></table></div>` : vazio('Nenhuma conta ainda.'));
+    renderPermissoes();
   }
+
+  function renderPermissoes() {
+    const outros = pessoas.filter((p) => !['admin', 'gerente'].includes(p.papel));
+    blocoPerm.innerHTML = String(h`
+      <div class="hd"><div><span class="rot">O que cada pessoa vê</span>
+        <p class="mut" style="margin:4px 0 0;font-size:13px">O papel define o padrão. Mude uma seção para liberar ou bloquear só para aquela pessoa. Administrador e gerente veem e editam tudo.</p></div></div>
+      ${outros.length ? h`<div class="tabela"><table class="tbl"><thead><tr><th>Pessoa</th>${SECOES.map(([, n]) => h`<th>${n}</th>`)}</tr></thead><tbody>
+        ${outros.map((p) => { const perm = p.permissoes || {}; return h`<tr data-perm="${p.id}">
+          <td><span class="clr" style="font-weight:600">${p.nome || p.email}</span><span class="sub">${ROT.papeis[p.papel] || p.papel}${p.ativo ? '' : ' · inativo'}</span></td>
+          ${SECOES.map(([k]) => { const pad = padraoDe(p.papel, k); const atual = perm[k] || ''; return h`<td><select class="inp" data-secao="${k}" style="height:34px;width:auto;font-size:12px${atual ? ';border-color:var(--ouro, #C9A65A)' : ''}" aria-label="${k}">
+            <option value="" ${atual ? '' : raw('selected')}>Padrão: ${NIVEIS[pad]}</option>
+            ${Object.entries(NIVEIS).map(([v, t]) => h`<option value="${v}" ${atual === v ? raw('selected') : ''}>${t}</option>`)}
+          </select></td>`; })}
+        </tr>`; })}</tbody></table></div>` : vazio('Só há administradores na equipe.')}`);
+  }
+
+  blocoPerm.addEventListener('change', (e) => {
+    const sel = e.target.closest('[data-secao]');
+    if (!sel) return;
+    const id = sel.closest('[data-perm]').dataset.perm;
+    const p = pessoas.find((x) => x.id === id);
+    const perm = { ...(p.permissoes || {}) };
+    if (sel.value) perm[sel.dataset.secao] = sel.value; else delete perm[sel.dataset.secao];
+    salvar(id, { permissoes: Object.keys(perm).length ? perm : null }, 'Permissão atualizada. Vale no próximo acesso da pessoa.');
+  });
 
   async function salvar(id, campos, msg = 'Salvo.') {
     try { const r = await painel.salvarPerfil(id, campos); Object.assign(pessoas.find((p) => p.id === id), r); render(); toast(msg, 'ok'); } catch (err) { toast(err.message, 'erro'); render(); }

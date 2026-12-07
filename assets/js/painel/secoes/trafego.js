@@ -18,7 +18,7 @@ export default async function trafego(el, ctx) {
   let per = lerPeriodo();
   el.innerHTML = String(h`
     <div class="cabeca"><div><h1>Tráfego e campanhas</h1><p>Quanto cada campanha traz de leads e vendas, quanto custa e por que os leads não compram.</p></div>
-      <div style="display:flex;gap:10px;flex-wrap:wrap"><button class="btn" data-acao="link">Link para anúncio</button>${ctx.pode.admin ? h`<button class="btn btn-g" data-acao="nova">${icp.mais()} Nova campanha</button>` : ''}</div></div>
+      <div style="display:flex;gap:10px;flex-wrap:wrap"><button class="btn" data-acao="link">Link para anúncio</button>${ctx.pode.editar('trafego') ? h`<button class="btn btn-g" data-acao="nova">${icp.mais()} Nova campanha</button>` : ''}</div></div>
     ${barraPeriodo(per)}
     <div data-corpo class="pilha" style="gap:22px">${carregando()}</div>`);
   const corpo = $('[data-corpo]', el);
@@ -47,12 +47,12 @@ export default async function trafego(el, ctx) {
       </div>
 
       <div class="card">
-        <div class="hd"><div><span class="rot">Campanhas</span><p class="mut" style="margin:4px 0 0;font-size:13px">Cliques no WhatsApp do site, leads e vendas de cada campanha no período.${ctx.pode.admin ? ' Clique numa linha para editar e lançar o investimento.' : ''}</p></div>
+        <div class="hd"><div><span class="rot">Campanhas</span><p class="mut" style="margin:4px 0 0;font-size:13px">Cliques no WhatsApp do site, leads e vendas de cada campanha no período.${ctx.pode.editar('trafego') ? ' Clique numa linha para editar e lançar o investimento.' : ''}</p></div>
           <span class="mut" style="font-size:12px">${k.cliques} clique(s) no WhatsApp vindos de anúncio</span></div>
         ${d.campanhas.length ? h`<div class="tabela"><table class="tbl" style="margin-top:12px"><thead><tr>
             <th>Campanha</th><th class="r">Investido</th><th class="r">Cliques WhatsApp</th><th class="r">Leads</th><th class="r">Custo/lead</th>
             <th class="r">Vendas</th><th class="r">Conversão</th><th class="r">Receita</th><th class="r">Retorno</th><th>Mais perde por</th></tr></thead><tbody>
-          ${d.campanhas.map((c) => h`<tr ${ctx.pode.admin ? raw(`data-campanha="${c.id}" style="cursor:pointer"`) : ''}>
+          ${d.campanhas.map((c) => h`<tr ${ctx.pode.editar('trafego') ? raw(`data-campanha="${c.id}" style="cursor:pointer"`) : ''}>
             <td><span style="display:flex;gap:8px;align-items:center"><span class="clr" style="font-weight:600">${c.nome}</span>${tagPlataforma(c.plataforma)}${c.ativa ? '' : h`<span class="pill st-mute">pausada</span>`}</span><span class="sub">ref: ${c.codigo}</span></td>
             <td class="r">${c.investido ? fmt.reais(c.investido) : h`<span class="mut">lançar</span>`}</td>
             <td class="r">${c.cliques}</td>
@@ -110,7 +110,7 @@ export default async function trafego(el, ctx) {
     if (a === 'link') return linkAnuncio(ctx);
     if (a === 'nova') { if (await editarCampanha(ctx, null)) carregar(); return; }
     const linha = e.target.closest('[data-campanha]');
-    if (linha && ctx.pode.admin) { if (await editarCampanha(ctx, linha.dataset.campanha)) carregar(); }
+    if (linha && ctx.pode.editar('trafego')) { if (await editarCampanha(ctx, linha.dataset.campanha)) carregar(); }
   });
   ligarPeriodo(el, (p) => { per = p; carregar(); });
   await carregar();

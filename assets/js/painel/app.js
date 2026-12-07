@@ -118,9 +118,12 @@ function telaSemAcesso(email) {
 // ---------------------------------------------------------------------
 // Estrutura do painel
 // ---------------------------------------------------------------------
-function montar(perfil) {
+function montar(perfil, acesso) {
   const papel = perfil.papel;
-  const visiveis = SECOES.filter((s) => s.papeis.includes(papel));
+  const gestor = ['admin', 'gerente'].includes(papel);
+  // acesso por seção vem do banco (papel + permissões individuais); sem resposta, cai no padrão do papel
+  const nivel = (id) => (acesso ? acesso[id] || 'nenhum' : (SECOES.find((s) => s.id === id)?.papeis.includes(papel) ? (gestor ? 'editar' : 'ver') : 'nenhum'));
+  const visiveis = SECOES.filter((s) => (s.id === 'equipe' ? gestor : nivel(s.id) !== 'nenhum'));
   let grupoAtual = null;
   app.innerHTML = String(h`
   <div class="app">
@@ -145,7 +148,7 @@ function montar(perfil) {
         <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap">
           <a class="btn btn-p" href="../index.html" target="_blank" rel="noopener">Ver site</a>
           <button class="btn btn-i so-cel" type="button" data-sair aria-label="Sair" title="Sair">${icp.sair()}</button>
-          ${['admin', 'gerente', 'vendedor'].includes(papel) ? h`<button class="btn btn-g btn-p" type="button" data-nova-venda>${icp.mais(16)} Nova venda</button>` : ''}
+          ${nivel('vendas') === 'editar' ? h`<button class="btn btn-g btn-p" type="button" data-nova-venda>${icp.mais(16)} Nova venda</button>` : ''}
         </div>
       </header>
       <div class="conteudo" id="conteudo"></div>
@@ -155,10 +158,13 @@ function montar(perfil) {
   const cache = {};
   ctx = {
     perfil, papel,
+    acesso: Object.fromEntries(SECOES.map((s) => [s.id, nivel(s.id)])),
     pode: {
-      admin: ['admin', 'gerente'].includes(papel),
-      vender: ['admin', 'gerente', 'vendedor'].includes(papel),
-      entregar: ['admin', 'gerente', 'vendedor', 'entregador'].includes(papel)
+      admin: gestor,
+      ver: (id) => nivel(id) !== 'nenhum',
+      editar: (id) => nivel(id) === 'editar',
+      vender: nivel('vendas') === 'editar',
+      entregar: nivel('entregas') === 'editar'
     },
     equipe: (fresco = false) => (fresco || !cache.equipe ? (cache.equipe = painel.equipe()) : cache.equipe),
     base: (fresco = false) => (fresco || !cache.base ? (cache.base = painel.catalogoBase()) : cache.base),
@@ -176,7 +182,7 @@ function montar(perfil) {
   });
 
   // avisos em tempo real
-  if (ctx.pode.vender || papel === 'leitura') {
+  if (ctx.pode.ver('crm')) {
     desligar.push(painel.leads.aoNovoLead((lead) => {
       toast(`Novo lead chegou (${ROT.origens[lead.origem] || lead.origem}).`, 'ok');
       atualizarContadores();
@@ -256,7 +262,9 @@ async function iniciar() {
   let perfil = null;
   try { perfil = await auth.perfil(); } catch (err) { console.error(err); }
   if (!perfil || !perfil.ativo) return telaSemAcesso(sessao.user.email);
-  montar(perfil);
+  let acesso = null;
+  try { acesso = await painel.acessos(); } catch (err) { console.error(err); }
+  montar(perfil, acesso);
 }
 
 const veioDeRecuperacao = /type=recovery/.test(location.hash);
