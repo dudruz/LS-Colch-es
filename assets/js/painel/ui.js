@@ -48,7 +48,7 @@ export const ROT = {
   statusEntrega: { agendada: 'Agendada', em_rota: 'Em rota', concluida: 'Concluída', reagendar: 'Reagendar', cancelada: 'Cancelada' },
   statusEntregaClasse: { agendada: 'st-info', em_rota: 'st-wait', concluida: 'st-ok', reagendar: 'st-warn', cancelada: 'st-mute' },
   pedidos: { pedido: 'Pedido feito', faturado: 'Faturado', em_transito: 'Em trânsito', recebido: 'Recebido', cancelado: 'Cancelado' },
-  papeis: { admin: 'Administrador', gerente: 'Gerente', vendedor: 'Vendedor', entregador: 'Entregador', leitura: 'Só leitura' },
+  papeis: { admin: 'Administrador', gerente: 'Gerente', vendedor: 'Vendedor', entregador: 'Entregador', leitura: 'Só leitura', parceiro: 'Parceiro externo' },
   movimentos: { entrada: 'Entrada', saida: 'Saída', reserva: 'Reserva', liberacao: 'Liberação', ajuste: 'Ajuste' },
   selos: { mais_escolhido: 'Mais escolhido', novidade: 'Novidade', oferta: 'Oferta' },
   motivos: { preco: 'Preço / valor', prazo: 'Prazo de entrega', sem_resposta: 'Não respondeu', concorrente: 'Comprou em outro lugar', desconhecido: 'Desconhecido' },

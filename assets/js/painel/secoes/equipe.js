@@ -8,7 +8,8 @@ const DESCRICAO = {
   gerente: 'Igual ao administrador.',
   vendedor: 'Vendas, CRM, agenda e as próprias metas. Não altera produtos, estoque nem site.',
   entregador: 'Agenda de entregas: conclui e muda status. Vê o estoque.',
-  leitura: 'Vê tudo, não altera nada (ex.: contador, sócio).'
+  leitura: 'Vê tudo, não altera nada (ex.: contador, sócio).',
+  parceiro: 'Só Tráfego e campanhas, em modo leitura e sem dados de clientes (ex.: agência de tráfego).'
 };
 
 export default async function equipe(el, ctx) {
