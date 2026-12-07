@@ -138,3 +138,16 @@ begin
   d := replace(d, 'public.eh_admin()', $q$public.pode_editar('estoque')$q$);
   execute d;
 end $$;
+
+-- painel_trafego: quem não vê o CRM recebe as listas "sem_resposta" e "aguardando" vazias (sem nome/WhatsApp de cliente)
+do $$ declare d text; begin
+  d := pg_get_functiondef('public.painel_trafego(timestamptz,timestamptz)'::regprocedure);
+  if position('pode_ver(''crm'')' in d) = 0 then
+    d := regexp_replace(d, '\) into r;\s*return r;', ') into r;
+  if not public.pode_ver(''crm'') then
+    r := r || jsonb_build_object(''sem_resposta'', ''[]''::jsonb, ''aguardando'', ''[]''::jsonb);
+  end if;
+  return r;');
+    execute d;
+  end if;
+end $$;
