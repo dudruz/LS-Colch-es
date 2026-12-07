@@ -6,6 +6,7 @@ import { h, raw, $, $$ } from '../html.js';
 import { icp, ROT, toast, iniciais, carregando } from './ui.js';
 
 const app = $('#app');
+const VERSAO = '20261207c'; // muda a cada publicação para o navegador não misturar arquivos antigos e novos
 
 // Seções do painel e quem enxerga cada uma
 const TODOS = ['admin', 'gerente', 'vendedor', 'entregador', 'leitura'];
@@ -177,7 +178,7 @@ function montar(perfil, acesso) {
 
   $$('[data-sair]', app).forEach((b) => b.addEventListener('click', async () => { encerrar(); await auth.sair(); telaLogin(); }));
   $('[data-nova-venda]', app)?.addEventListener('click', async () => {
-    const m = await import('./secoes/vendas.js');
+    const m = await import(`./secoes/vendas.js?v=${VERSAO}`);
     m.novaVenda(ctx, () => { if (/^#\/(vendas|inicio)?$/.test(location.hash || '#/')) navegar(); });
   });
 
@@ -236,7 +237,7 @@ async function navegar() {
   window.scrollTo(0, 0);
 
   try {
-    const mod = await import(`./secoes/${id}.js`);
+    const mod = await import(`./secoes/${id}.js?v=${VERSAO}`);
     const r = await mod.default(el, { ...ctx, params: partes.slice(1) });
     if (minha !== geracao) { if (typeof r === 'function') r(); return; }
     if (typeof r === 'function') limpar = r;

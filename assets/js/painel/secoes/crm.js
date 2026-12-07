@@ -14,6 +14,7 @@ function tempo(iso) {
 }
 
 export default async function crm(el, ctx) {
+  if (typeof ctx.pode.editar !== 'function') ctx.pode = { ...ctx.pode, ver: () => true, editar: () => !!(ctx.pode.admin || ctx.pode.vender) }; // compatível com app.js antigo em cache
   const [sub, id] = ctx.params;
   const abas = h`<div class="seg" role="tablist"><a class="sb" role="tab" href="#/crm" aria-selected="${String(!sub)}" style="display:inline-flex;align-items:center;text-decoration:none">Funil de leads</a><a class="sb" role="tab" href="#/crm/clientes" aria-selected="${String(sub === 'clientes' || sub === 'cliente')}" style="display:inline-flex;align-items:center;text-decoration:none">Clientes</a></div>`;
   if (sub === 'cliente' && id) return fichaCliente(el, ctx, id, abas);

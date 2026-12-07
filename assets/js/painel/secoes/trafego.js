@@ -15,6 +15,7 @@ function kpi(rot, valor, sub = '') {
 }
 
 export default async function trafego(el, ctx) {
+  if (typeof ctx.pode.editar !== 'function') ctx.pode = { ...ctx.pode, ver: () => true, editar: () => !!(ctx.pode.admin || ctx.pode.vender) }; // compatível com app.js antigo em cache
   let per = lerPeriodo();
   el.innerHTML = String(h`
     <div class="cabeca"><div><h1>Tráfego e campanhas</h1><p>Quanto cada campanha traz de leads e vendas, quanto custa e por que os leads não compram.</p></div>

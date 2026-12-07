@@ -9,6 +9,7 @@ const hojeISO = () => new Date(Date.now() - 3 * 3600e3).toISOString().slice(0, 1
 const dataCurta = (iso) => (iso ? iso.slice(8, 10) + '/' + iso.slice(5, 7) : '');
 
 export default async function estoque(el, ctx) {
+  if (typeof ctx.pode.editar !== 'function') ctx.pode = { ...ctx.pode, ver: () => true, editar: () => !!(ctx.pode.admin || ctx.pode.vender) }; // compatível com app.js antigo em cache
   const aba = ['comprar', 'pedidos', 'movimentos'].includes(ctx.params[0]) ? ctx.params[0] : 'matriz';
   el.innerHTML = String(h`
     <div class="cabeca"><div><h1>Estoque</h1><p>Disponível = em estoque menos o que já está reservado em vendas a entregar.</p></div>

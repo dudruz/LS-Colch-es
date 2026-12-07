@@ -214,3 +214,6 @@ dialog form { padding: 24px; display: flex; flex-direction: column; gap: 16px; }
   .eixo, .area { height: 200px; }
 }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
+
+/* linha destacada ao pular para as permissões de uma pessoa */
+tr.destaque td { background: rgba(201, 166, 90, .16); transition: background .3s; }

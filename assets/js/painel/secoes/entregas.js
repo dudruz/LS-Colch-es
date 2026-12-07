@@ -13,6 +13,7 @@ const enderecoCompleto = (e) => [e.endereco, e.bairro, e.cidade || 'Lagoa Santa'
 const mapa = (e) => `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(enderecoCompleto(e))}`;
 
 export default async function entregas(el, ctx) {
+  if (typeof ctx.pode.editar !== 'function') ctx.pode = { ...ctx.pode, ver: () => true, editar: () => !!(ctx.pode.admin || ctx.pode.vender) }; // compatível com app.js antigo em cache
   const hoje = hojeSP();
   let inicio = segunda(hoje);
   let dia = hoje;

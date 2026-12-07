@@ -30,10 +30,7 @@ export default async function equipe(el, ctx) {
   el.innerHTML = String(h`
     <div class="cabeca"><div><h1>Equipe e acessos</h1><p>Toda conta nova nasce sem acesso. Ative aqui e escolha o papel.</p></div></div>
     <div class="row">
-      <div class="pilha" style="flex:2 1 560px;gap:16px">
-        <div class="card" data-lista>${carregando()}</div>
-        <div class="card" data-permissoes></div>
-      </div>
+      <div class="card" style="flex:2 1 560px" data-lista>${carregando()}</div>
       <aside class="card pilha" style="flex:1 1 280px"><span class="rot">Como adicionar alguém</span>
         <ol style="margin:0;padding-left:18px;display:flex;flex-direction:column;gap:8px;font-size:13px">
           <li>No Supabase, abra <strong class="clr">Authentication → Users → Add user</strong> e convide pelo e-mail.</li>
@@ -43,7 +40,8 @@ export default async function equipe(el, ctx) {
         <span class="rot" style="margin-top:8px">O que cada papel pode fazer</span>
         <ul class="lst">${Object.entries(DESCRICAO).map(([k, t]) => h`<li style="flex-direction:column;align-items:flex-start;gap:2px"><span class="clr" style="font-weight:600">${ROT.papeis[k]}</span><span class="mut">${t}</span></li>`)}</ul>
       </aside>
-    </div>`);
+    </div>
+    <div class="card" data-permissoes id="permissoes" style="margin-top:16px"></div>`);
   const lista = $('[data-lista]', el);
   const blocoPerm = $('[data-permissoes]', el);
   let pessoas = [];
@@ -52,7 +50,7 @@ export default async function equipe(el, ctx) {
     try { pessoas = await ctx.equipe(true); render(); } catch (err) { lista.innerHTML = String(erroBloco(err)); }
   }
   function render() {
-    lista.innerHTML = String(pessoas.length ? h`<div class="tabela"><table class="tbl"><thead><tr><th>Pessoa</th><th>Papel</th><th class="r">Comissão (%)</th><th>Acesso</th></tr></thead><tbody>
+    lista.innerHTML = String(pessoas.length ? h`<div class="tabela"><table class="tbl"><thead><tr><th>Pessoa</th><th>Papel</th><th class="r">Comissão (%)</th><th>Acesso</th><th></th></tr></thead><tbody>
       ${pessoas.map((p) => { const eu = p.id === ctx.perfil.id; return h`<tr data-id="${p.id}">
         <td><span style="display:flex;gap:12px;align-items:center"><span class="avatar ${p.ativo ? '' : 'az'}">${iniciais(p.nome || p.email)}</span><span>
           <input class="inp" data-campo="nome" value="${p.nome || ''}" placeholder="Nome" style="height:36px;width:200px" aria-label="Nome">
@@ -60,6 +58,7 @@ export default async function equipe(el, ctx) {
         <td><select class="inp" data-campo="papel" style="height:36px;width:auto" ${eu ? raw('disabled title="Você não pode mudar o próprio papel"') : ''}>${opcoes(ROT.papeis, p.papel)}</select></td>
         <td class="r"><input class="inp" data-campo="comissao_percentual" type="number" step="0.1" min="0" max="100" value="${p.comissao_percentual ?? ''}" placeholder="padrão" style="height:36px;width:100px" ${['admin', 'gerente', 'vendedor'].includes(p.papel) ? '' : raw('disabled')}></td>
         <td><button type="button" class="sw" role="switch" data-ativo aria-checked="${String(p.ativo)}" ${eu ? raw('disabled') : ''}><span>${p.ativo ? 'Ativo' : 'Inativo'}</span><span class="trk"></span></button></td>
+        <td>${['admin', 'gerente'].includes(p.papel) ? h`<span class="mut" style="font-size:12px">Acesso total</span>` : h`<button type="button" class="lnk" data-ver-perm="${p.id}">O que vê</button>`}</td>
       </tr>`; })}</tbody></table></div>` : vazio('Nenhuma conta ainda.'));
     renderPermissoes();
   }
@@ -93,6 +92,8 @@ export default async function equipe(el, ctx) {
     try { const r = await painel.salvarPerfil(id, campos); Object.assign(pessoas.find((p) => p.id === id), r); render(); toast(msg, 'ok'); } catch (err) { toast(err.message, 'erro'); render(); }
   }
   lista.addEventListener('click', (e) => {
+    const vp = e.target.closest('[data-ver-perm]');
+    if (vp) { const linha = blocoPerm.querySelector(`[data-perm="${vp.dataset.verPerm}"]`); (linha || blocoPerm).scrollIntoView({ behavior: 'smooth', block: 'center' }); linha?.classList.add('destaque'); setTimeout(() => linha?.classList.remove('destaque'), 1600); return; }
     const s = e.target.closest('[data-ativo]');
     if (!s || s.disabled) return;
     const id = s.closest('[data-id]').dataset.id;

@@ -27,6 +27,7 @@ const dataBR = (ymd) => (ymd ? ymd.slice(8, 10) + '/' + ymd.slice(5, 7) + '/' + 
 // Lista
 // ---------------------------------------------------------------------
 export default async function orcamentos(el, ctx) {
+  if (typeof ctx.pode.editar !== 'function') ctx.pode = { ...ctx.pode, ver: () => true, editar: () => !!(ctx.pode.admin || ctx.pode.vender) }; // compatível com app.js antigo em cache
   const f = { busca: '', status: '' };
   el.innerHTML = String(h`
     <div class="cabeca"><div><h1>Orçamentos</h1><p>Monte o orçamento com os preços do cadastro, copie a mensagem pro WhatsApp e gere o PDF.</p></div>

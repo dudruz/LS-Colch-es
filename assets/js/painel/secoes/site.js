@@ -7,6 +7,7 @@ const DESTINOS = { whatsapp: 'Abrir WhatsApp', catalogo: 'Ir para o catálogo', 
 const ABAS = [['banners', 'Banners do topo'], ['campanha', 'Campanha'], ['depoimentos', 'Depoimentos'], ['loja', 'Dados da loja']];
 
 export default async function site(el, ctx) {
+  if (typeof ctx.pode.editar !== 'function') ctx.pode = { ...ctx.pode, ver: () => true, editar: () => !!(ctx.pode.admin || ctx.pode.vender) }; // compatível com app.js antigo em cache
   const aba = ABAS.some(([k]) => k === ctx.params[0]) ? ctx.params[0] : 'banners';
   const so = !ctx.pode.editar('site');
   el.innerHTML = String(h`

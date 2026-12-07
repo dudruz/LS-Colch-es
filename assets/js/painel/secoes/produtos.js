@@ -6,6 +6,7 @@ import { icp, ROT, opcoes, toast, confirmar, carregando, vazio, erroBloco } from
 const FIRMEZAS = { 1: 'Macio', 2: 'Macio a médio', 3: 'Médio', 4: 'Firme', 5: 'Extra firme' };
 
 export default async function produtos(el, ctx) {
+  if (typeof ctx.pode.editar !== 'function') ctx.pode = { ...ctx.pode, ver: () => true, editar: () => !!(ctx.pode.admin || ctx.pode.vender) }; // compatível com app.js antigo em cache
   const [acao, id] = ctx.params;
   if (acao === 'novo') return editor(el, ctx, null);
   if (acao === 'editar' && id) return editor(el, ctx, id);

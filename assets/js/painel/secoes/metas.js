@@ -14,6 +14,7 @@ function barraMeta(realizado, meta, esperado) {
 }
 
 export default async function metas(el, ctx) {
+  if (typeof ctx.pode.editar !== 'function') ctx.pode = { ...ctx.pode, ver: () => true, editar: () => !!(ctx.pode.admin || ctx.pode.vender) }; // compatível com app.js antigo em cache
   let mes = hojeSP().slice(0, 8) + '01';
   el.innerHTML = String(h`
     <div class="cabeca"><div><h1>Metas e comissões</h1><p>${ctx.pode.admin ? 'Acompanhe o ritmo da loja e de cada vendedor.' : 'Seu ritmo no mês e a comissão prevista.'}</p></div>
