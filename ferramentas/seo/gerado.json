@@ -5,72 +5,88 @@
       "lastmod": "2026-12-02"
     },
     "/colchoes/": {
-      "hash": "edb79e2d4330",
-      "lastmod": "2026-11-26"
+      "hash": "cf13cda90511",
+      "lastmod": "2026-12-15"
     },
     "/box-bau/base-box-bau-physical-camurca-bege/": {
       "hash": "ff96ad5f609a",
       "lastmod": "2026-12-02"
     },
     "/box-bau/": {
-      "hash": "749620193e1a",
-      "lastmod": "2026-12-02"
+      "hash": "1497865a0731",
+      "lastmod": "2026-12-15"
     },
     "/colchoes-em-vespasiano/": {
-      "hash": "7e4d59ce2a9f",
-      "lastmod": "2026-12-02"
+      "hash": "4317ff769533",
+      "lastmod": "2026-12-15"
     },
     "/colchoes-em-confins/": {
-      "hash": "3f1ac91bb7b6",
-      "lastmod": "2026-12-02"
+      "hash": "62aba4eaa890",
+      "lastmod": "2026-12-15"
     },
     "/colchoes-em-sao-jose-da-lapa/": {
-      "hash": "5644bbefd81f",
-      "lastmod": "2026-12-02"
+      "hash": "845f0bfe235a",
+      "lastmod": "2026-12-15"
     },
     "/colchoes-em-pedro-leopoldo/": {
-      "hash": "d2c0d9970c0f",
-      "lastmod": "2026-12-02"
+      "hash": "9bfd8247e87c",
+      "lastmod": "2026-12-15"
     },
     "/colchoes-em-santa-luzia/": {
-      "hash": "c5bcca785951",
-      "lastmod": "2026-12-02"
+      "hash": "c40ebd345089",
+      "lastmod": "2026-12-15"
     },
     "/colchoes-em-jaboticatubas/": {
-      "hash": "91eeeacad0f4",
-      "lastmod": "2026-12-02"
+      "hash": "55b0470c8a79",
+      "lastmod": "2026-12-15"
     },
     "/colchoes-em-matozinhos/": {
-      "hash": "2acdb807650c",
-      "lastmod": "2026-12-02"
+      "hash": "76d806b796eb",
+      "lastmod": "2026-12-15"
     },
     "/colchoes-em-ribeirao-das-neves/": {
-      "hash": "4e4486d692f1",
-      "lastmod": "2026-12-02"
+      "hash": "51582b54fd70",
+      "lastmod": "2026-12-15"
     },
     "/colchoes-em-belo-horizonte/": {
-      "hash": "67c716a7b29e",
-      "lastmod": "2026-12-02"
+      "hash": "576ca9489db0",
+      "lastmod": "2026-12-15"
     },
     "/colchoes-em-sete-lagoas/": {
-      "hash": "77fe5ef0dc8a",
-      "lastmod": "2026-12-02"
+      "hash": "0ec64865a426",
+      "lastmod": "2026-12-15"
     },
     "/guia/medidas-de-colchao/": {
-      "hash": "090e02ec7967",
-      "lastmod": "2026-11-26"
+      "hash": "c3eb3253fa72",
+      "lastmod": "2026-12-15"
     },
     "/guia/molas-ensacadas-ou-espuma/": {
-      "hash": "6ddd87177327",
-      "lastmod": "2026-11-26"
+      "hash": "e4cc0a28cacc",
+      "lastmod": "2026-12-15"
     },
     "/guia/como-escolher-colchao/": {
-      "hash": "83d098531bcb",
-      "lastmod": "2026-11-26"
+      "hash": "16a56d4a24f7",
+      "lastmod": "2026-12-15"
     },
     "/guia/": {
       "hash": "298a5ff026db",
       "lastmod": "2026-11-26"
+    },
+    "/colchao-casal/": {
+      "hash": "49bb672d68d8",
+      "lastmod": "2026-12-15"
+    },
+    "/colchao-solteiro/": {
+      "hash": "5682a2dff9b4",
+      "lastmod": "2026-12-15"
+    },
+    "/colchao-queen/": {
+      "hash": "987bd233fdd3",
+      "lastmod": "2026-12-15"
+    },
+    "/colchao-king/": {
+      "hash": "d627e2f1ad18",
+      "lastmod": "2026-12-15"
     }
   }
 }
