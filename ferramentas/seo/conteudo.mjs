@@ -18,6 +18,10 @@ export const LOJA = {
   telefone: '+55 31 97180-1487',
   instagram: 'https://instagram.com/ls_colchoes',
   perfilGoogle: 'https://g.page/r/CVqLJ9wR-j5eEAE/review',
+  // Perfil da Empresa no Google: o mesmo do link de avaliação acima (CID e Place ID da ficha da loja)
+  mapsCid: '6791140242736253786',
+  placeId: 'ChIJOZOQMIl9pgARWosn3BH6Pl4',
+  geo: { lat: -19.6339888, lng: -43.9018884 },
   horarios: [
     { dias: ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday'], abre: '09:00', fecha: '19:00' },
     { dias: ['Saturday'], abre: '08:30', fecha: '13:00' }
@@ -139,6 +143,54 @@ export const GUIAS = [
       ['Preciso trocar a base junto com o colchão?', 'Se a base está firme, sem afundados e na mesma medida, não precisa. Base empenada ou quebrada estraga o colchão novo, então vale conferir.'],
       ['Quanto tempo devo testar um colchão na loja?', 'Alguns minutos em cada modelo, deitado na posição em que você dorme. Sentar na beirada não mostra como o colchão sustenta o corpo.'],
       ['A LS ajuda a escolher pelo WhatsApp?', 'Sim. Conte como você dorme, seu tamanho de cama e o que incomoda no colchão atual que o consultor indica os modelos e manda fotos e vídeos.']
+    ]
+  }
+];
+
+// ---------------------------------------------------------------------
+// Páginas por tamanho ("colchão casal", "colchão solteiro"... são as buscas
+// que mais acham a loja no Google). "codigo" = código do tamanho no painel.
+// Os modelos listados vêm dos produtos visíveis no site que têm esse tamanho.
+// ---------------------------------------------------------------------
+export const TAMANHOS_SEO = [
+  {
+    slug: 'colchao-casal', codigo: 'C', nome: 'Casal',
+    intro: 'O colchão casal (138 × 188 cm) é um dos tamanhos mais procurados na LS. Cabe na maioria dos quartos e atende bem duas pessoas de altura média. No showroom em Lagoa Santa dá para deitar nos modelos casal, comparar firmeza e altura e sair com a entrega combinada.',
+    paraQuem: 'Bom para casal que divide a cama sem criança ou pet e para quarto de até uns 3 × 3 m. Se um dos dois passa de 1,80 m, vale comparar com o queen.',
+    faq: [
+      ['Qual a medida do colchão casal?', 'O casal padrão mede 138 × 188 cm. A altura muda conforme o modelo.'],
+      ['Colchão casal ou queen: qual escolher?', 'O queen (158 × 198 cm) é 20 cm mais largo e 10 cm mais comprido. Para quem tem mais de 1,80 m ou divide a cama com criança ou pet, ele costuma fazer diferença. Se o quarto é pequeno, o casal deixa mais espaço para circular.'],
+      ['Dá para trocar só o colchão e manter o box?', 'Dá, desde que o box seja da mesma medida (138 × 188 cm) e esteja firme e reto. Se o box está afundado ou rangendo, vale trocar o conjunto.']
+    ]
+  },
+  {
+    slug: 'colchao-solteiro', codigo: 'S', nome: 'Solteiro',
+    intro: 'O colchão solteiro (88 × 188 cm) é o tamanho para quarto de criança, de adolescente, de hóspede ou para quem dorme sozinho num quarto menor. Na LS, em Lagoa Santa, tem solteiro de molas ensacadas e de espuma para testar no showroom.',
+    paraQuem: 'Bom para uma pessoa só e para bicama ou beliche. Adolescente que está crescendo ou adulto com mais de 1,85 m pode ficar mais confortável num viúva.',
+    faq: [
+      ['Qual a medida do colchão solteiro?', 'O solteiro padrão mede 88 × 188 cm. A altura muda conforme o modelo.'],
+      ['Qual a diferença entre solteiro e viúva?', 'O viúva (128 × 188 cm) tem o mesmo comprimento e 40 cm a mais de largura. É uma boa opção para quem dorme sozinho e quer mais espaço.'],
+      ['Que colchão solteiro escolher para criança?', 'Um colchão firme ou de firmeza média, com boa ventilação e capa removível, costuma ser o mais indicado. No showroom o consultor mostra as opções pelo peso e idade da criança.']
+    ]
+  },
+  {
+    slug: 'colchao-queen', codigo: 'Q', nome: 'Queen',
+    intro: 'O colchão queen (158 × 198 cm) dá mais espaço para o casal dormir sem esbarrar e é 10 cm mais comprido que o casal. Na LS, em Lagoa Santa, dá para comparar os modelos queen deitado, no showroom.',
+    paraQuem: 'Bom para casal em que um dos dois passa de 1,80 m, para quem divide a cama com criança ou pet e para quarto a partir de uns 3 × 3,2 m.',
+    faq: [
+      ['Qual a medida do colchão queen?', 'O queen padrão mede 158 × 198 cm.'],
+      ['O colchão queen cabe no meu quarto?', 'Uma referência é deixar uns 60 cm livres nas laterais e no pé da cama. Mande as medidas do quarto no WhatsApp que o consultor confere.'],
+      ['Preciso trocar o box se for para o queen?', 'Sim. O queen é maior que o casal, então pede uma base box ou box baú queen.']
+    ]
+  },
+  {
+    slug: 'colchao-king', codigo: 'K', nome: 'King',
+    intro: 'O colchão king (193 × 203 cm) é o maior tamanho que a LS trabalha: cada pessoa tem quase o espaço de um solteiro. No showroom em Lagoa Santa dá para testar os modelos king antes de decidir.',
+    paraQuem: 'Bom para casal alto, para quem dorme com filhos ou pet e para quarto amplo. Confira se o colchão passa pela porta e pela escada na entrega.',
+    faq: [
+      ['Qual a medida do colchão king?', 'O king padrão no Brasil mede 193 × 203 cm.'],
+      ['O king passa pela porta?', 'Na maioria das casas passa, porque o colchão vai de lado. Se a escada é estreita ou tem curva fechada, mande uma foto no WhatsApp que o consultor confere antes.'],
+      ['Tem base box para colchão king?', 'Tem. A LS trabalha base box e box baú no tamanho king, para montar o conjunto na mesma compra.']
     ]
   }
 ];

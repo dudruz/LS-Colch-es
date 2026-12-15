@@ -121,6 +121,8 @@ function faixaCampanha(c) {
   </div>`;
 }
 
+// páginas por tamanho geradas por ferramentas/seo (manter igual a TAMANHOS_SEO em conteudo.mjs)
+const TAMANHOS_SEO = [['colchao-casal', 'casal'], ['colchao-solteiro', 'solteiro'], ['colchao-queen', 'queen'], ['colchao-king', 'king']];
 // páginas de cidade geradas por ferramentas/seo (manter igual a CIDADES em conteudo.mjs)
 const CIDADES_SEO = [['vespasiano', 'Vespasiano'], ['confins', 'Confins'], ['sao-jose-da-lapa', 'São José da Lapa'], ['pedro-leopoldo', 'Pedro Leopoldo'], ['santa-luzia', 'Santa Luzia'], ['jaboticatubas', 'Jaboticatubas'], ['matozinhos', 'Matozinhos'], ['ribeirao-das-neves', 'Ribeirão das Neves'], ['belo-horizonte', 'Belo Horizonte'], ['sete-lagoas', 'Sete Lagoas']];
 
@@ -152,6 +154,7 @@ function rodape() {
     </div>
   </div>
   <p class="rodape-cidades">Atendemos Lagoa Santa e região: ${CIDADES_SEO.map(([slug, nome], i) => h`${i ? ' · ' : ''}<a href="/colchoes-em-${slug}/">${nome}</a>`)}</p>
+  <p class="rodape-cidades">Por tamanho: ${TAMANHOS_SEO.map(([slug, nome], i) => h`${i ? ' · ' : ''}<a href="/${slug}/">Colchão ${nome}</a>`)}</p>
   <svg class="rodape-ondas" viewBox="0 0 1440 48" preserveAspectRatio="none" fill="none" stroke="#C9A65A" stroke-width="1.2" aria-hidden="true"><path stroke-opacity=".16" d="M0 18C120 2 240 2 360 18S600 34 720 18 960 2 1080 18 1320 34 1440 18"/><path stroke-opacity=".09" d="M0 38C120 22 240 22 360 38S600 54 720 38 960 22 1080 38 1320 54 1440 38"/></svg>
   <div class="rodape-base">
     <span>© ${new Date().getFullYear()} LS Colchões · CNPJ 68.020.458/0001-46</span>

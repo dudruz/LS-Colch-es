@@ -21,7 +21,7 @@ import { existsSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { SITE, LOJA, AREA_ATENDIMENTO, CIDADES, GUIAS } from './conteudo.mjs';
+import { SITE, LOJA, AREA_ATENDIMENTO, CIDADES, GUIAS, TAMANHOS_SEO } from './conteudo.mjs';
 
 const RAIZ = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const MANIFESTO = path.join(RAIZ, 'ferramentas/seo/gerado.json');
@@ -64,7 +64,10 @@ const zap = (msg) => {
   return `https://wa.me/${n}?text=${encodeURIComponent(msg)}`;
 };
 const linkZapAttr = (msg) => `href="${esc(zap(msg))}" data-zap-msg="${esc(msg)}" target="_blank" rel="noopener"`;
-const MAPA = 'https://www.google.com/maps/search/?api=1&query=Av.+Pref.+Jo%C3%A3o+Daher+1277+Lagoa+Santa+MG';
+// Abre a ficha da loja no Google Maps (Perfil da Empresa), e não só o endereço:
+// assim cada "Como chegar" conta como interação no perfil.
+const MAPA = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent('LS Colchões Lagoa Santa')}&query_place_id=${LOJA.placeId}`;
+const MAPA_PERFIL = `https://maps.google.com/?cid=${LOJA.mapsCid}`;
 
 // ---------------------------------------------------------------------
 // Schema da loja (mesmos dados do Perfil da Empresa no Google)
@@ -85,9 +88,11 @@ function schemaLoja() {
     currenciesAccepted: 'BRL',
     paymentAccepted: 'Cartão de crédito, cartão de débito, Pix, dinheiro',
     address: { '@type': 'PostalAddress', streetAddress: LOJA.rua, addressLocality: LOJA.cidade, addressRegion: LOJA.uf, postalCode: LOJA.cep, addressCountry: 'BR' },
+    geo: { '@type': 'GeoCoordinates', latitude: LOJA.geo.lat, longitude: LOJA.geo.lng },
+    hasMap: MAPA_PERFIL,
     openingHoursSpecification: LOJA.horarios.map((h) => ({ '@type': 'OpeningHoursSpecification', dayOfWeek: h.dias, opens: h.abre, closes: h.fecha })),
     areaServed: AREA_ATENDIMENTO.map((c) => ({ '@type': 'City', name: `${c}, MG` })),
-    sameAs: [LOJA.instagram],
+    sameAs: [LOJA.instagram, MAPA_PERFIL],
     brand: { '@type': 'Brand', name: 'Ortobom' }
   };
 }
@@ -273,7 +278,7 @@ function paginaCategoria(cat, itens) {
         <a class="link-seta" href="/catalogo.html?categoria=${esc(cat.slug)}">Filtrar por tamanho e firmeza →</a>
       </div>
       <div class="grade-cards">${itens.map(cardEstatico).join('')}</div>
-      ${cat.slug === 'colchoes' ? `<p class="texto" style="max-width:none;margin-top:40px">Na dúvida entre modelos? Leia <a href="/guia/molas-ensacadas-ou-espuma/">molas ensacadas ou espuma</a> e o <a href="/guia/medidas-de-colchao/">guia de medidas</a>.</p>` : ''}
+      ${cat.slug === 'colchoes' ? `<p class="texto" style="max-width:none;margin-top:40px">Na dúvida entre modelos? Leia <a href="/guia/molas-ensacadas-ou-espuma/">molas ensacadas ou espuma</a> e o <a href="/guia/medidas-de-colchao/">guia de medidas</a>. Por tamanho: ${TAMANHOS_SEO.map((x) => `<a href="/${x.slug}/">${esc(x.nome.toLowerCase())}</a>`).join(' · ')}.</p>` : ''}
       ${blocoContato('Quer deitar antes de decidir?', 'Os modelos ficam montados no showroom, em Lagoa Santa.', `Olá! Quero ajuda para escolher ${cat.nome.toLowerCase()}.`)}
     </div>
   </section>`;
@@ -341,6 +346,7 @@ function paginaCidade(c, destaques) {
     <div class="wrap">
       ${blocoContato(`Atendimento para ${c.nome}`, 'Um consultor responde pelo WhatsApp em horário comercial.', `Olá! Sou de ${c.nome} e quero saber sobre colchões.`)}
       <p style="margin-top:40px;font-size:14px">Também atendemos: ${outras.map((x) => `<a href="/colchoes-em-${x.slug}/">${esc(x.nome)}</a>`).join(' · ')}.</p>
+      <p style="margin-top:12px;font-size:14px">Por tamanho: ${TAMANHOS_SEO.map((x) => `<a href="/${x.slug}/">Colchão ${esc(x.nome.toLowerCase())}</a>`).join(' · ')}.</p>
     </div>
   </section>`;
   return pagina({
@@ -348,6 +354,82 @@ function paginaCidade(c, destaques) {
     titulo: `Colchões em ${c.nome} · Loja Ortobom a ${c.km} km · LS Colchões`,
     descricao: corta(`Loja de colchões perto de ${c.nome}: revenda Ortobom em Lagoa Santa, a uns ${c.km} km. Molas ensacadas, espuma e box baú em até ${PARCELAS}x sem juros.`, 158),
     corpo, schemas: [schemaTrilha(trilhaItens), schemaFaq(faq)]
+  });
+}
+
+// ---------------------------------------------------------------------
+// Tamanhos (colchão casal, solteiro, queen, king)
+// ---------------------------------------------------------------------
+function paginaTamanho(t, produtos, medida) {
+  const caminho = `/${t.slug}/`;
+  const trilhaItens = [['Início', '/'], [`Colchão ${t.nome.toLowerCase()}`, caminho]];
+  // preço do tamanho em cada produto visível que tem esse tamanho
+  const comTam = produtos
+    .map((p) => ({ p, v: (p.variacoes || []).find((v) => v.tamanho === t.nome && Number(v.preco) > 0) }))
+    .filter((x) => x.v);
+  const colchoes = comTam.filter((x) => x.p.categoria_slug === 'colchoes');
+  const bases = comTam.filter((x) => x.p.categoria_slug !== 'colchoes');
+  const min = colchoes.length ? Math.min(...colchoes.map((x) => Number(x.v.preco))) : null;
+  const med = medida ? `${medida.largura_cm} × ${medida.comprimento_cm} cm` : '';
+  const linha = ({ p, v }) => `<dt><a href="${urlProduto(p)}">${esc(nomeSeo(p))}</a>${p.tipo ? ` · ${esc(p.tipo)}` : ''}</dt><dd>${reais(v.preco)}</dd>`;
+  const faq = [
+    ...t.faq,
+    ['Onde fica o showroom?', `Na ${LOJA.rua}, bairro ${LOJA.bairro}, em Lagoa Santa. Seg a sex, 9h às 19h, e sábado, 8h30 às 13h.`],
+    ['Quais as formas de pagamento?', `Cartão de crédito em até ${PARCELAS}x sem juros, débito, Pix e dinheiro.`]
+  ];
+  const outros = TAMANHOS_SEO.filter((x) => x.slug !== t.slug);
+  const msg = `Olá! Procuro um colchão ${t.nome.toLowerCase()} e quero ajuda para escolher.`;
+  const corpo = `
+  <section class="sec" style="padding:28px 0 64px">
+    <div class="wrap">
+      ${trilha(trilhaItens)}
+      <div class="duas-col" style="margin-top:28px;align-items:flex-start">
+        <div>
+          <p class="eyebrow">Revenda autorizada Ortobom em Lagoa Santa</p>
+          <h1 class="titulo">Colchão ${esc(t.nome.toLowerCase())} em Lagoa Santa</h1>
+          <p class="texto">${esc(t.intro)}</p>
+          <p class="texto">${esc(t.paraQuem)}</p>
+          <div style="display:flex;flex-wrap:wrap;gap:12px;margin-top:28px">
+            <a class="btn btn-navy" ${linkZapAttr(msg)}>Falar com consultor</a>
+            <a class="btn btn-contorno" href="${MAPA}" data-mapa target="_blank" rel="noopener">Como chegar à loja</a>
+          </div>
+        </div>
+        <div class="cartao-navy">
+          <h2 style="position:relative;margin:0;font-family:var(--serif);font-weight:500;font-size:30px;color:#fff">Colchão ${esc(t.nome.toLowerCase())}${med ? ` · ${med}` : ''}</h2>
+          ${min ? `<p style="position:relative;margin:16px 0 0">A partir de <strong>${reais(min)}</strong>, ou ${PARCELAS}x de ${reais(min / PARCELAS)} sem juros no cartão.</p>` : '<p style="position:relative;margin:16px 0 0">Peça os modelos e preços no WhatsApp: o consultor manda fotos, vídeos e o orçamento.</p>'}
+          <p style="position:relative;margin:12px 0 0">Para testar deitado, venha ao showroom em Lagoa Santa. Entregamos em Lagoa Santa e região.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+  ${comTam.length ? `<section class="sec sec-branca" style="padding:80px 0">
+    <div class="wrap duas-col" style="align-items:flex-start">
+      ${colchoes.length ? `<div style="flex:1 1 420px"><p class="eyebrow">Preços do tamanho ${esc(t.nome.toLowerCase())}</p><h2 class="titulo" style="font-size:32px">Colchões ${esc(t.nome.toLowerCase())}</h2><dl class="ficha" style="margin-top:20px">${colchoes.map(linha).join('')}</dl></div>` : ''}
+      ${bases.length ? `<div style="flex:1 1 420px"><p class="eyebrow">Para montar o conjunto</p><h2 class="titulo" style="font-size:32px">Bases ${esc(t.nome.toLowerCase())}</h2><dl class="ficha" style="margin-top:20px">${bases.map(linha).join('')}</dl></div>` : ''}
+    </div>
+    <div class="wrap"><p class="texto" style="max-width:none;margin-top:32px">Outros modelos ${esc(t.nome.toLowerCase())} ficam no showroom e no <a href="/catalogo.html?tamanho=${esc(t.codigo)}">catálogo</a>.</p></div>
+  </section>` : ''}
+  <section class="sec" style="padding:80px 0">
+    <div class="wrap duas-col" style="align-items:flex-start">
+      <div style="flex:1 1 320px"><p class="eyebrow">Dúvidas</p><h2 class="titulo">Perguntas sobre colchão ${esc(t.nome.toLowerCase())}</h2></div>
+      <div style="flex:2 1 560px">${blocoFaq(faq)}</div>
+    </div>
+    <div class="wrap">
+      ${blocoContato(`Quer ajuda com o colchão ${t.nome.toLowerCase()}?`, 'Um consultor responde pelo WhatsApp em horário comercial.', msg)}
+      <p style="margin-top:40px;font-size:14px">Outros tamanhos: ${outros.map((x) => `<a href="/${x.slug}/">Colchão ${esc(x.nome.toLowerCase())}</a>`).join(' · ')} · <a href="/guia/medidas-de-colchao/">Guia de medidas</a>.</p>
+      <p style="margin-top:12px;font-size:14px">Entregamos em: ${CIDADES.map((x) => `<a href="/colchoes-em-${x.slug}/">${esc(x.nome)}</a>`).join(' · ')}.</p>
+    </div>
+  </section>`;
+  const schemas = [schemaTrilha(trilhaItens), schemaFaq(faq)];
+  if (colchoes.length) schemas.push({
+    '@context': 'https://schema.org', '@type': 'ItemList', name: `Colchão ${t.nome.toLowerCase()} em Lagoa Santa`,
+    itemListElement: colchoes.map(({ p }, i) => ({ '@type': 'ListItem', position: i + 1, url: SITE + urlProduto(p), name: nomeSeo(p) }))
+  });
+  return pagina({
+    caminho,
+    titulo: `Colchão ${t.nome.toLowerCase()} em Lagoa Santa${min ? ` · a partir de ${reais(min)}` : ''} · LS Colchões`,
+    descricao: corta(`Colchão ${t.nome.toLowerCase()}${med ? ` (${med})` : ''} na LS Colchões, revenda Ortobom em Lagoa Santa/MG. Teste no showroom e parcele em até ${PARCELAS}x sem juros.`, 158),
+    corpo, ativa: 'colchoes', schemas
   });
 }
 
@@ -419,8 +501,9 @@ async function atualizarFixas() {
 <meta property="og:image" content="${f.og || OG_PADRAO}">
 <meta property="og:site_name" content="LS Colchões">
 ${f.loja ? jsonLd(schemaLoja()) + '\n' : ''}<!--/seo-->`;
-    if (html.includes('<!--seo-->')) html = html.replace(/<!--seo-->[\s\S]*?<!--\/seo-->/, bloco);
-    else html = html.replace('</head>', `${bloco}\n</head>`);
+    // função no replace: um texto com "$$" (ex.: priceRange) viraria "$" se fosse passado direto
+    if (html.includes('<!--seo-->')) html = html.replace(/<!--seo-->[\s\S]*?<!--\/seo-->/, () => bloco);
+    else html = html.replace('</head>', () => `${bloco}\n</head>`);
     await writeFile(arq, html);
   }
 }
@@ -450,6 +533,7 @@ const itens = (catalogo.itens || []).filter((p) => p.slug && p.categoria_slug &&
 console.log(`${itens.length} produto(s) visível(is) no site`);
 
 // produtos e categorias
+const produtosCompletos = [];
 for (const cat of categorias) {
   const daCat = itens.filter((p) => p.categoria_slug === cat.slug);
   if (!daCat.length) continue;
@@ -457,6 +541,7 @@ for (const cat of categorias) {
     const p = await rpc('site_produto', { p_slug: resumo.slug });
     if (!p || !p.variacoes?.length) continue;
     p.categoria_slug = cat.slug;
+    produtosCompletos.push(p);
     await salvar(urlProduto(p), paginaProduto(p, cat));
   }
   await salvar(`/${cat.slug}/`, paginaCategoria(cat, daCat));
@@ -467,6 +552,9 @@ const destaques = itens.filter((p) => p.categoria_slug === 'colchoes').slice(0, 
 for (const c of CIDADES) await salvar(`/colchoes-em-${c.slug}/`, paginaCidade(c, destaques));
 for (const g of GUIAS) await salvar(`/guia/${g.slug}/`, paginaGuia(g, tamanhos));
 await salvar('/guia/', paginaGuias());
+
+// tamanhos (colchão casal, solteiro, queen, king)
+for (const t of TAMANHOS_SEO) await salvar(`/${t.slug}/`, paginaTamanho(t, produtosCompletos, tamanhos.find((x) => x.codigo === t.codigo)));
 
 // remove páginas que deixaram de existir (produto oculto, categoria vazia)
 for (const caminho of Object.keys(anterior.paginas)) {
@@ -480,7 +568,7 @@ await atualizarFixas();
 
 // sitemap e robots
 const fixasMap = [['/', 1.0], ['/catalogo.html', 0.8], ['/loja.html', 0.7], ['/contato.html', 0.5], ['/tour.html', 0.4]];
-const prioridade = (c) => (/^\/colchoes-em-/.test(c) ? 0.7 : c.startsWith('/guia/') ? 0.6 : c.split('/').filter(Boolean).length === 1 ? 0.8 : 0.7);
+const prioridade = (c) => (/^\/colchao-/.test(c) ? 0.8 : /^\/colchoes-em-/.test(c) ? 0.7 : c.startsWith('/guia/') ? 0.6 : c.split('/').filter(Boolean).length === 1 ? 0.8 : 0.7);
 const sitemap = `<?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
 ${fixasMap.map(([c, pr]) => `  <url><loc>${SITE}${c}</loc><priority>${pr.toFixed(1)}</priority></url>`).join('\n')}
