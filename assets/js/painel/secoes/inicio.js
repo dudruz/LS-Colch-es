@@ -1,7 +1,7 @@
 // Visão geral: KPIs com comparação, gráfico, meta da loja, funil, origens, produtos, equipe e operação do dia
 import { painel, fmt } from '../../api.js';
 import { h } from '../../html.js';
-import { cardTrocas } from '../trocas.js?v=20261217e';
+import { cardTrocas } from '../trocas.js?v=20261217f';
 import { barraPeriodo, ligarPeriodo, lerPeriodo, delta, pill, tagOrigem, vazio, erroBloco, carregando, PERIODOS, ROT } from '../ui.js';
 
 const nomesMes = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
@@ -86,7 +86,8 @@ export default async function inicio(el, ctx) {
   async function carregar() {
     corpo.innerHTML = String(carregando());
     try {
-      const [d, m, trocas, saldoSplit] = await Promise.all([painel.dashboard(per.tipo, per.de, per.ate), painel.metas().catch(() => null), cardTrocas(), ctx.pode.admin ? painel.split.saldo().catch(() => null) : null]);
+      const [d, m, trocas, saldoSplit, aReceber] = await Promise.all([painel.dashboard(per.tipo, per.de, per.ate), painel.metas().catch(() => null), cardTrocas(), ctx.pode.admin ? painel.split.saldo().catch(() => null) : null,
+        import('./vendas.js?v=20261217f').then((m) => m.cardAReceber(ctx, { compacto: true })).catch(() => '')]);
       const k = d.kpis;
       const comp = true; // todo período compara com o anterior de mesma duração
       const porHora = d.periodo.por_hora;
@@ -140,8 +141,11 @@ export default async function inicio(el, ctx) {
           </div>
         </div>
 
-        ${saldoSplit != null ? h`<div class="card"><div class="hd"><span class="rot">Saldo na Split (Ortobom)</span><a class="lnk" href="#/estoque/split">Ver extrato</a></div>
-          <div class="num" style="font-size:32px;margin-top:10px">${fmt.reaisCentavos(saldoSplit)}</div><span class="mut" style="font-size:13px">Para usar nos próximos pedidos à fábrica.</span></div>` : ''}
+        ${aReceber || saldoSplit != null ? h`<div class="row">
+          ${aReceber ? h`<div class="pilha" style="flex:2 1 480px">${aReceber}</div>` : ''}
+          ${saldoSplit != null ? h`<div class="card" style="flex:1 1 280px"><div class="hd"><span class="rot">Saldo na Split (Ortobom)</span><a class="lnk" href="#/estoque/split">Ver extrato</a></div>
+            <div class="num" style="font-size:32px;margin-top:10px">${fmt.reaisCentavos(saldoSplit)}</div><span class="mut" style="font-size:13px">Para usar nos próximos pedidos à fábrica.</span></div>` : ''}
+        </div>` : ''}
         ${trocas}
 
         <div class="card"><div class="hd"><span class="rot">Últimas vendas</span><a class="lnk" href="#/vendas">Ver todas</a></div>
