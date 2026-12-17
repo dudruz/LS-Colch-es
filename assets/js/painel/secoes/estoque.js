@@ -2,7 +2,7 @@
 import { painel, fmt } from '../../api.js';
 import { h, raw, $, $$, debounce } from '../../html.js';
 import { icp, ROT, toast, modal, confirmar, carregando, vazio, erroBloco } from '../ui.js';
-import { abaTrocas, novaTroca } from '../trocas.js?v=20261217c';
+import { abaTrocas, novaTroca } from '../trocas.js?v=20261217d';
 
 const PASSOS = ['pedido', 'faturado', 'em_transito', 'recebido'];
 const EM_ROTA = ['pedido', 'faturado', 'em_transito'];
@@ -217,14 +217,17 @@ async function comprar(corpo, ctx) {
 // ---------------------------------------------------------------------
 async function pedidos(corpo, ctx) {
   let filtro = 'rota';
+  let ps = [];
   async function render() {
-    let ps;
     try { ps = await painel.estoque.pedidos(); } catch (err) { corpo.innerHTML = String(erroBloco(err)); return; }
     const hoje = hojeISO();
     const emRota = ps.filter((p) => EM_ROTA.includes(p.status));
     const lista = filtro === 'rota' ? emRota : ps;
     const pecasRota = emRota.reduce((a, p) => a + (p.pedido_fabrica_itens || []).reduce((b, i) => b + i.quantidade, 0), 0);
     const atrasados = emRota.filter((p) => p.previsao && p.previsao < hoje).length;
+    const veCusto = ctx.pode.ver('produtos');
+    const totalPedido = (itens) => itens.reduce((a, i) => a + i.quantidade * Number(i.custo_unitario || 0), 0);
+    const semCusto = (itens) => itens.filter((i) => i.custo_unitario == null).length;
     corpo.innerHTML = String(h`
       <div class="hd" style="align-items:center">
         <div class="chips"><button class="chip" data-filtro="rota" aria-pressed="${String(filtro === 'rota')}">Em rota (${emRota.length})</button><button class="chip" data-filtro="todos" aria-pressed="${String(filtro === 'todos')}">Todos (${ps.length})</button></div>
@@ -237,12 +240,15 @@ async function pedidos(corpo, ctx) {
         <div class="hd"><div><span class="rot">Pedido ${p.codigo || ''}</span><h2 class="ttl" style="margin-top:4px">${itens.reduce((a, i) => a + i.quantidade, 0)} peça(s) · feito em ${fmt.data(p.feito_em + 'T12:00:00Z')}</h2>
           <span class="mut" style="font-size:13px">${p.status === 'recebido' ? `Recebido em ${fmt.data(p.recebido_em + 'T12:00:00Z')}` : p.previsao ? `Previsão de chegada: ${fmt.data(p.previsao + 'T12:00:00Z')}` : 'Sem previsão'}</span>
           ${EM_ROTA.includes(p.status) && p.previsao && p.previsao < hoje ? h` <span class="pill st-warn">Atrasado</span>` : ''}
+          ${veCusto && itens.length ? h`<span class="mut" style="font-size:13px"> · Total pago: <span class="clr">${fmt.reaisCentavos(totalPedido(itens))}</span>${semCusto(itens) ? raw(` <span class="alerta-txt">(${semCusto(itens)} item(ns) sem custo)</span>`) : ''}</span>` : ''}
           ${ctx.pode.editar('estoque') && EM_ROTA.includes(p.status) ? h` <button type="button" class="lnk" data-previsao="${p.id}" data-atual="${p.previsao || ''}" style="font-size:13px">Alterar previsão</button>` : ''}</div>
           ${p.status === 'cancelado' ? h`<span class="pill st-mute">Cancelado</span>` : h`<div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">${PASSOS.map((s, i) => h`<span style="display:inline-flex;align-items:center;gap:6px;font-size:12px" class="${i <= passo ? 'clr' : 'mut'}"><span class="passo ${i <= passo ? 'on' : ''}">${i + 1}</span>${ROT.pedidos[s]}</span>`)}</div>`}
         </div>
-        <div class="tabela"><table class="tbl"><thead><tr><th>Produto</th><th>Tamanho</th><th>SKU</th><th class="r">Qtd.</th></tr></thead><tbody>
-          ${itens.map((i) => h`<tr><td>${i.produto_variacoes?.produtos?.nome || '—'}</td><td>${i.produto_variacoes?.tamanho_codigo || ''}</td><td class="mut">${i.produto_variacoes?.sku || ''}</td><td class="r">${i.quantidade}</td></tr>`)}
+        <div class="tabela"><table class="tbl"><thead><tr><th>Produto</th><th>Tamanho</th><th>SKU</th><th class="r">Qtd.</th>${veCusto ? h`<th class="r">Custo un.</th><th class="r">Total</th>` : ''}</tr></thead><tbody>
+          ${itens.map((i) => h`<tr><td>${i.produto_variacoes?.produtos?.nome || '—'}</td><td>${i.produto_variacoes?.tamanho_codigo || ''}</td><td class="mut">${i.produto_variacoes?.sku || ''}</td><td class="r">${i.quantidade}</td>
+            ${veCusto ? h`<td class="r">${i.custo_unitario != null ? fmt.reaisCentavos(i.custo_unitario) : h`<span class="alerta-txt">—</span>`}</td><td class="r">${i.custo_unitario != null ? fmt.reaisCentavos(i.quantidade * i.custo_unitario) : ''}</td>` : ''}</tr>`)}
         </tbody></table></div>
+        ${veCusto && ctx.pode.editar('estoque') && p.status !== 'cancelado' ? h`<div><button type="button" class="lnk" data-custos="${p.id}" style="font-size:13px">${semCusto(itens) ? 'Lançar custos deste pedido' : 'Alterar custos deste pedido'}</button></div>` : ''}
         ${p.observacao ? h`<p class="mut" style="margin:0;font-size:13px">${p.observacao}</p>` : ''}
         ${ctx.pode.editar('estoque') && !['recebido', 'cancelado'].includes(p.status) ? h`<div style="display:flex;gap:10px;flex-wrap:wrap">
           ${passo < 2 ? h`<button class="btn btn-p" data-avancar="${p.id}" data-para="${PASSOS[passo + 1]}">Marcar como ${ROT.pedidos[PASSOS[passo + 1]].toLowerCase()}</button>` : ''}
@@ -254,6 +260,26 @@ async function pedidos(corpo, ctx) {
   corpo.addEventListener('click', async (e) => {
     const fl = e.target.closest('[data-filtro]');
     if (fl) { filtro = fl.dataset.filtro; return render(); }
+    const cu = e.target.closest('[data-custos]');
+    if (cu) {
+      const p = ps.find((x) => x.id === cu.dataset.custos);
+      const ok = await modal({
+        titulo: `Custos do pedido ${p.codigo || ''}`, confirmar: 'Salvar custos', largura: 620,
+        corpo: h`<p class="mut" style="margin:0;font-size:13px">Quanto foi pago por peça neste pedido (já com o desconto da negociação). O custo atual do produto passa a ser o do pedido mais recente.</p>
+          <div class="tabela"><table class="tbl"><thead><tr><th>Produto</th><th class="r">Qtd.</th><th class="r">Custo un. (R$)</th></tr></thead><tbody>
+          ${(p.pedido_fabrica_itens || []).map((i) => h`<tr><td>${i.produto_variacoes?.produtos?.nome || '—'} <span class="mut">· ${i.produto_variacoes?.tamanho_codigo || ''}</span></td><td class="r">${i.quantidade}</td>
+            <td class="r"><input class="inp" data-custo-item="${i.id}" type="number" step="0.01" min="0" value="${i.custo_unitario ?? ''}" style="width:130px;height:38px;text-align:right"></td></tr>`)}
+          </tbody></table></div>`,
+        async aoConfirmar(f, form) {
+          const itens = $$('[data-custo-item]', form).map((inp) => ({ id: inp.dataset.custoItem, custo: inp.value === '' ? null : Number(inp.value) }));
+          if (itens.some((i) => i.custo != null && (isNaN(i.custo) || i.custo < 0))) throw new Error('Confira os valores: use números positivos.');
+          await painel.estoque.custosPedido(itens);
+          toast('Custos salvos.', 'ok');
+        }
+      });
+      if (ok) render();
+      return;
+    }
     const pv = e.target.closest('[data-previsao]');
     if (pv) {
       const ok = await modal({
@@ -281,26 +307,35 @@ async function pedidos(corpo, ctx) {
 }
 
 export async function novoPedido(ctx, aoSalvar, itensIniciais = []) {
-  const linhas = await painel.estoque.matriz();
+  const veCusto = ctx.pode.ver('produtos');
+  const [linhas, custos] = await Promise.all([painel.estoque.matriz(), veCusto ? painel.estoque.custosAtuais().catch(() => ({})) : {}]);
   const ativas = linhas.filter((l) => l.ativo);
   const opcoesVar = h`<option value="">Escolha</option>${ativas.map((l) => h`<option value="${l.variacao_id}">${l.produto} · ${l.tamanho} (disp. ${l.disponivel}${l.a_caminho ? ', a caminho ' + l.a_caminho : ''})</option>`)}`;
   const linhaItem = (varId = '', qtd = 1) => {
     const d = document.createElement('div');
-    d.className = 'g2'; d.dataset.item = ''; d.style.gridTemplateColumns = '1fr 90px 40px'; d.style.alignItems = 'end';
-    d.innerHTML = String(h`<label class="lbl">Produto e tamanho<select class="inp" data-v>${opcoesVar}</select></label><label class="lbl">Qtd.<input class="inp" data-q type="number" min="1" value="${qtd}"></label><button type="button" class="btn btn-i" data-rem aria-label="Remover">${icp.lixo()}</button>`);
+    d.className = 'g2'; d.dataset.item = ''; d.style.gridTemplateColumns = veCusto ? '1fr 80px 130px 40px' : '1fr 90px 40px'; d.style.alignItems = 'end';
+    d.innerHTML = String(h`<label class="lbl">Produto e tamanho<select class="inp" data-v>${opcoesVar}</select></label><label class="lbl">Qtd.<input class="inp" data-q type="number" min="1" value="${qtd}"></label>${veCusto ? h`<label class="lbl">Custo un. (R$)<input class="inp" data-cu type="number" step="0.01" min="0"></label>` : ''}<button type="button" class="btn btn-i" data-rem aria-label="Remover">${icp.lixo()}</button>`);
     $('[data-v]', d).value = varId;
+    if (veCusto) dicaCusto(d);
     return d;
   };
+  // Mostra o último custo como referência, sem preencher: cada pedido tem o seu custo
+  function dicaCusto(d) {
+    const c = custos[$('[data-v]', d).value];
+    $('[data-cu]', d).placeholder = c != null ? `último ${c.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}` : '';
+  }
   const ok = await modal({
     titulo: 'Novo pedido à fábrica', confirmar: 'Registrar pedido', largura: 640,
     corpo: h`<div class="g2"><label class="lbl">Código do pedido<input class="inp" name="codigo" placeholder="Ex.: ORT-2026-118"></label><label class="lbl">Previsão de chegada<input class="inp" name="previsao" type="date"></label></div>
       <div class="pilha" data-itens style="gap:10px"></div>
       <div style="display:flex;gap:16px;flex-wrap:wrap"><button type="button" class="lnk" data-add>${icp.mais(14)} Adicionar item</button><button type="button" class="lnk" data-sugerir>Sugerir itens abaixo do mínimo</button></div>
+      ${veCusto ? h`<p class="mut" style="margin:0;font-size:12px">Custo unitário: quanto vai pagar por peça neste pedido, já com desconto. Pode deixar em branco e lançar depois no card do pedido.</p>` : ''}
       <label class="lbl">Observação<textarea class="inp" name="observacao" maxlength="500"></textarea></label>`,
     aoAbrir(form) {
       const caixa = $('[data-itens]', form);
       if (itensIniciais.length) itensIniciais.forEach((i) => caixa.append(linhaItem(i.variacaoId, i.quantidade)));
       else caixa.append(linhaItem());
+      if (veCusto) form.addEventListener('change', (e) => { if (e.target.matches('[data-v]')) dicaCusto(e.target.closest('[data-item]')); });
       form.addEventListener('click', (e) => {
         if (e.target.closest('[data-add]')) caixa.append(linhaItem());
         if (e.target.closest('[data-rem]')) e.target.closest('[data-item]').remove();
@@ -313,7 +348,10 @@ export async function novoPedido(ctx, aoSalvar, itensIniciais = []) {
       });
     },
     async aoConfirmar(f, form) {
-      const itens = $$('[data-item]', form).map((d) => ({ variacaoId: $('[data-v]', d).value, quantidade: Number($('[data-q]', d).value) || 0 })).filter((i) => i.variacaoId && i.quantidade > 0);
+      const itens = $$('[data-item]', form).map((d) => {
+        const cu = $('[data-cu]', d)?.value;
+        return { variacaoId: $('[data-v]', d).value, quantidade: Number($('[data-q]', d).value) || 0, custo: cu ? Number(cu) : null };
+      }).filter((i) => i.variacaoId && i.quantidade > 0);
       await painel.estoque.criarPedido({ codigo: f.get('codigo') || null, previsao: f.get('previsao') || null, observacao: f.get('observacao') || null, itens });
       toast('Pedido registrado.', 'ok');
     }
