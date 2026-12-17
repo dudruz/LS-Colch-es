@@ -431,7 +431,7 @@ export const painel = {
   trocas: {
     listar({ abertas = false, vendaId = null, limite = 200 } = {}) {
       let q = supabase.from('trocas')
-        .select('*, produto_variacoes(id, sku, tamanho_codigo, produtos(nome), produto_custos(custo)), clientes(id, nome, whatsapp), vendas(id, numero)')
+        .select('*, produto_variacoes(id, sku, tamanho_codigo, produtos(nome), produto_custos(custo)), clientes(id, nome, whatsapp, cidade), vendas(id, numero, data_venda), visto:perfis!trocas_visto_por_fkey(nome)')
         .order('criado_em', { ascending: false }).limit(limite);
       if (abertas) q = q.in('status', ['aprovada', 'a_caminho', 'chegou', 'concluida']);
       if (vendaId) q = q.eq('venda_id', vendaId);
@@ -453,11 +453,21 @@ export const painel = {
         total: linhas.length
       };
     },
-    async criar(t, fotos = []) {
+    async criar(t, fotos = [], etiqueta = null) {
       const caminhos = [];
       for (const arquivo of fotos) caminhos.push(await painel.trocas.enviarFoto(arquivo));
-      return supabase.from('trocas').insert({ ...t, fotos: caminhos, criado_por: await meuId() }).select().single().then(ok);
+      const fotoEtiqueta = etiqueta ? await painel.trocas.enviarFoto(etiqueta) : null;
+      return supabase.from('trocas').insert({ ...t, fotos: caminhos, foto_etiqueta: fotoEtiqueta, criado_por: await meuId() }).select().single().then(ok);
     },
+    async trocarEtiqueta(troca, arquivo) {
+      const caminho = await painel.trocas.enviarFoto(arquivo);
+      return supabase.from('trocas').update({ foto_etiqueta: caminho }).eq('id', troca.id).select().single().then(ok);
+    },
+    /** Visto de aprovação do representante: registra quem marcou e quando */
+    async darVisto(id) {
+      return supabase.from('trocas').update({ visto_por: await meuId(), visto_em: new Date().toISOString() }).eq('id', id).select().single().then(ok);
+    },
+    tirarVisto: (id) => supabase.from('trocas').update({ visto_por: null, visto_em: null }).eq('id', id).then(ok),
     async enviarFoto(arquivo) {
       const ext = (arquivo.name.split('.').pop() || 'jpg').toLowerCase().replace(/[^a-z0-9]/g, '') || 'jpg';
       const caminho = `${hojeSP().slice(0, 7)}/${crypto.randomUUID()}.${ext}`;
@@ -475,6 +485,13 @@ export const painel = {
       const { data, error } = await supabase.storage.from('trocas').createSignedUrls(caminhos, 3600);
       if (error) return [];
       return data.map((d) => d.signedUrl).filter(Boolean);
+    },
+    /** Link para baixar uma foto solta, já com nome de arquivo (ex.: troca-3-etiqueta.jpg) */
+    async urlBaixar(caminho, nome) {
+      const ext = (caminho.split('.').pop() || 'jpg').toLowerCase();
+      const { data, error } = await supabase.storage.from('trocas').createSignedUrl(caminho, 3600, { download: `${nome}.${ext}` });
+      if (error) throw new ErroApi('Não foi possível baixar a foto.');
+      return data.signedUrl;
     },
     atualizar: (id, campos) => supabase.from('trocas').update(campos).eq('id', id).select().single().then(ok),
     /** Vendas do cliente, para ligar a troca à venda certa */
