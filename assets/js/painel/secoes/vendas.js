@@ -130,7 +130,7 @@ export async function detalheVenda(ctx, vendaId, aoMudar = () => {}) {
             if (motivo == null) return;
             await painel.vendas.cancelar(v.id, motivo); toast('Venda cancelada e reserva de estoque liberada.', 'ok');
           } else if (a === 'troca') {
-            const { novaTroca } = await import('../trocas.js');
+            const { novaTroca } = await import('../trocas.js?v=20261217c');
             if (!(await novaTroca(ctx, { tipo: 'cliente', clienteId: v.cliente_id, clienteNome: v.cliente, vendaId: v.id }))) return;
           } else if (a === 'agendar') {
             const { agendarEntrega } = await import('./entregas.js');
