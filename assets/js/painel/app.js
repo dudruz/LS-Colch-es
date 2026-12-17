@@ -6,7 +6,7 @@ import { h, raw, $, $$ } from '../html.js';
 import { icp, ROT, toast, iniciais, carregando } from './ui.js';
 
 const app = $('#app');
-const VERSAO = '20261217c'; // muda a cada publicação para o navegador não misturar arquivos antigos e novos
+const VERSAO = '20261217d'; // muda a cada publicação para o navegador não misturar arquivos antigos e novos
 
 // Seções do painel e quem enxerga cada uma
 const TODOS = ['admin', 'gerente', 'vendedor', 'entregador', 'leitura'];

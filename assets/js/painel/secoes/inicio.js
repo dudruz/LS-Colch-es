@@ -1,7 +1,7 @@
 // Visão geral: KPIs com comparação, gráfico, meta da loja, funil, origens, produtos, equipe e operação do dia
 import { painel, fmt } from '../../api.js';
 import { h } from '../../html.js';
-import { cardTrocas } from '../trocas.js?v=20261217c';
+import { cardTrocas } from '../trocas.js?v=20261217d';
 import { barraPeriodo, ligarPeriodo, lerPeriodo, delta, pill, tagOrigem, vazio, erroBloco, carregando, PERIODOS, ROT } from '../ui.js';
 
 const nomesMes = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];

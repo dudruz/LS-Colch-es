@@ -411,16 +411,25 @@ export const painel = {
     /** Não repor: vende o que tem e sai da lista "O que pedir" e dos alertas */
     definirNaoRepor: (variacaoId, naoRepor) => supabase.from('produto_variacoes').update({ nao_repor: !!naoRepor }).eq('id', variacaoId).then(ok),
     pedidos: () => supabase.from('pedidos_fabrica')
-      .select('*, pedido_fabrica_itens(quantidade, produto_variacoes(sku, tamanho_codigo, produtos(nome)))')
+      .select('*, pedido_fabrica_itens(id, variacao_id, quantidade, custo_unitario, produto_variacoes(sku, tamanho_codigo, produtos(nome)))')
       .order('feito_em', { ascending: false }).limit(60).then(ok),
     async criarPedido({ codigo, previsao = null, observacao = null, itens }) {
       if (!itens?.length) throw new ErroApi('Inclua pelo menos um item no pedido.');
       const pedido = await supabase.from('pedidos_fabrica')
         .insert({ codigo, previsao, observacao, criado_por: await meuId() }).select().single().then(ok);
       await supabase.from('pedido_fabrica_itens')
-        .insert(itens.map((i) => ({ pedido_id: pedido.id, variacao_id: i.variacaoId, quantidade: i.quantidade }))).then(ok);
+        .insert(itens.map((i) => ({ pedido_id: pedido.id, variacao_id: i.variacaoId, quantidade: i.quantidade, custo_unitario: i.custo ?? null }))).then(ok);
       return pedido;
     },
+    /** Custo pago por peça neste pedido. O banco atualiza o custo atual do produto se for o pedido mais recente. */
+    async custosPedido(itens) {
+      for (const i of itens) {
+        await supabase.from('pedido_fabrica_itens').update({ custo_unitario: i.custo ?? null }).eq('id', i.id).then(ok);
+      }
+    },
+    /** Custo atual de cada variação: { variacao_id: custo } */
+    custosAtuais: () => supabase.from('produto_custos').select('variacao_id, custo').then(ok)
+      .then((rs) => Object.fromEntries(rs.map((r) => [r.variacao_id, Number(r.custo)]))),
     statusPedido: (id, status) => supabase.from('pedidos_fabrica').update({ status }).eq('id', id).then(ok),
     previsaoPedido: (id, previsao) => supabase.from('pedidos_fabrica').update({ previsao: previsao || null }).eq('id', id).then(ok),
     receberPedido: (id) => supabase.rpc('receber_pedido_fabrica', { p_pedido: id }).then(ok)
@@ -555,6 +564,15 @@ export const painel = {
         if (camadas.length) await supabase.from('produto_camadas').insert(camadas.map((c, i) => ({ produto_id: salvo.id, nome: c.nome, cor: c.cor, ordem: i }))).then(ok);
       }
       return salvo;
+    },
+    /** Custo atual por tamanho e histórico de quanto pagamos em cada pedido à fábrica */
+    async custos(variacaoIds) {
+      if (!variacaoIds?.length) return { atuais: {}, historico: [] };
+      const [atuais, historico] = await Promise.all([
+        supabase.from('produto_custos').select('variacao_id, custo, atualizado_em').in('variacao_id', variacaoIds).then(ok),
+        supabase.from('v_custos_historico').select('*').in('variacao_id', variacaoIds).order('feito_em', { ascending: false }).then(ok)
+      ]);
+      return { atuais: Object.fromEntries(atuais.map((a) => [a.variacao_id, a])), historico };
     },
     alternarSite: (id, visivel) => supabase.from('produtos').update({ visivel_site: visivel }).eq('id', id).then(ok),
     async enviarMidia(produtoId, arquivo, { capa = false, legenda = null, ordem = 0 } = {}) {

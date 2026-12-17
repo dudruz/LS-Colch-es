@@ -133,6 +133,8 @@ async function editor(el, ctx, id) {
           </tbody></table></div>
           <p class="mut" style="margin:0;font-size:12px">Marque “Ativo” e informe o preço para vender o tamanho. O preço de campanha só aparece quando a campanha está ligada e o produto está marcado como “Na campanha”.</p></section>
 
+        ${id ? h`<section class="card pilha" data-custos><span class="rot">Custo de compra</span>${carregando()}</section>` : ''}
+
         <section class="card pilha"><div class="hd"><span class="rot">Fotos e vídeos</span>${id && !so ? h`<label class="btn btn-p" style="cursor:pointer">${icp.upload(16)} Enviar arquivos<input type="file" data-upload accept="image/jpeg,image/png,image/webp,video/mp4" multiple hidden></label>` : ''}</div>
           <div data-midias></div>
           <p class="mut" style="margin:0;font-size:12px">JPG, PNG ou WebP até 10 MB (ideal 1600 px, fundo claro). A primeira foto é a capa.</p></section>
@@ -174,6 +176,36 @@ async function editor(el, ctx, id) {
       </figure>`)}</div>` : vazio('Nenhuma foto ainda. Produtos com foto vendem muito mais.'));
   }
   renderMidias();
+  if (id) renderCustos();
+
+  // Custo atual por tamanho (o do pedido à fábrica mais recente) e quanto pagamos em cada pedido
+  async function renderCustos() {
+    const alvo = $('[data-custos]', form);
+    const vars = p.produto_variacoes;
+    const nomeTam = Object.fromEntries(base.tamanhos.map((t) => [t.codigo, t.nome]));
+    const ordem = Object.fromEntries(base.tamanhos.map((t, i) => [t.codigo, i]));
+    let c;
+    try { c = await painel.produtos.custos(vars.map((v) => v.id)); } catch (err) { alvo.innerHTML = String(h`<span class="rot">Custo de compra</span>${erroBloco(err)}`); return; }
+    const linhas = [...vars].sort((a, b) => ordem[a.tamanho_codigo] - ordem[b.tamanho_codigo]).filter((v) => v.ativo || c.atuais[v.id]);
+    const ultimo = (v) => c.historico.find((x) => x.variacao_id === v.id);
+    const real = (n) => fmt.reaisCentavos(n);
+    alvo.innerHTML = String(h`<span class="rot">Custo de compra</span>
+      ${linhas.length ? h`<div class="tabela"><table class="tbl"><thead><tr><th>Tamanho</th><th class="r">Custo atual</th><th class="r">Preço de venda</th><th class="r">Venda ÷ custo</th><th>Último pedido</th></tr></thead><tbody>
+        ${linhas.map((v) => { const ca = c.atuais[v.id]?.custo, u = ultimo(v), pr = Number(v.preco_campanha && v.preco_campanha < v.preco ? v.preco_campanha : v.preco) || 0;
+          return h`<tr><td class="clr">${nomeTam[v.tamanho_codigo] || v.tamanho_codigo}</td>
+            <td class="r">${ca != null ? real(ca) : h`<span class="alerta-txt">sem custo</span>`}</td>
+            <td class="r">${pr ? real(pr) : h`<span class="mut">sem preço</span>`}</td>
+            <td class="r">${ca && pr ? `${(pr / ca).toLocaleString('pt-BR', { maximumFractionDigits: 2 })}x` : '—'}</td>
+            <td>${u ? u.pedido || 'sem código' : h`<span class="mut">—</span>`}</td></tr>`; })}
+      </tbody></table></div>` : vazio('Nenhum tamanho ativo.')}
+      <span class="rot" style="margin-top:6px">Histórico por pedido</span>
+      ${c.historico.length ? h`<div class="tabela"><table class="tbl"><thead><tr><th>Pedido</th><th>Data</th><th>Tamanho</th><th class="r">Qtd.</th><th class="r">Custo un.</th><th class="r">Variação</th></tr></thead><tbody>
+        ${c.historico.map((x) => { const d = x.variacao_custo == null ? null : Number(x.variacao_custo), ant = d == null ? null : Number(x.custo_unitario) - d;
+          return h`<tr><td>${x.pedido || '—'}${x.status !== 'recebido' ? h` <span class="pill st-wait">${ROT.pedidos?.[x.status] || x.status}</span>` : ''}</td><td>${fmt.data(x.feito_em + 'T12:00:00Z')}</td><td>${nomeTam[x.tamanho_codigo] || x.tamanho_codigo}</td><td class="r">${x.quantidade}</td><td class="r">${real(x.custo_unitario)}</td>
+            <td class="r">${d == null ? h`<span class="mut">—</span>` : d === 0 ? h`<span class="mut">igual</span>` : h`<span class="${d > 0 ? 'alerta-txt' : 'clr'}" title="${d > 0 ? '+' : '−'}${real(Math.abs(d))} em relação à compra anterior">${d > 0 ? '+' : '−'}${ant ? Math.abs((d / ant) * 100).toLocaleString('pt-BR', { maximumFractionDigits: 0 }) + '%' : real(Math.abs(d))}</span>`}</td></tr>`; })}
+      </tbody></table></div>` : vazio('Nenhum pedido à fábrica com custo lançado ainda.')}
+      <p class="mut" style="margin:0;font-size:12px">O custo é lançado em Estoque › Pedidos à fábrica. O custo atual é sempre o do pedido mais recente; o fechamento do mês usa o custo de cada pedido.</p>`);
+  }
 
   form.addEventListener('click', async (e) => {
     const t = e.target;
