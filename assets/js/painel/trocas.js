@@ -3,7 +3,7 @@
 // Troca da loja: o item avariado fica travado no estoque (aparece com *) até o novo chegar.
 // Troca de cliente: o novo chega e vai para o cliente; não entra no estoque.
 // =====================================================================
-import { painel, fmt, hojeSP } from '../api.js';
+import { painel, fmt, hojeSP, supabase } from '../api.js';
 import { h, raw, $, $$ } from '../html.js';
 import { icp, ROT, toast, modal, confirmar, carregando, vazio, erroBloco } from './ui.js';
 
@@ -35,6 +35,14 @@ function fotosDaTroca(t) {
   if (t.foto_etiqueta) lista.push({ caminho: t.foto_etiqueta, rotulo: 'Etiqueta', arquivo: `troca-${t.numero}-etiqueta` });
   (t.fotos || []).forEach((c, i) => lista.push({ caminho: c, rotulo: `Defeito ${i + 1}`, arquivo: `troca-${t.numero}-defeito-${i + 1}` }));
   return lista;
+}
+
+/** Tira a foto da troca e apaga o arquivo da pasta privada */
+async function removerFoto(t, caminho) {
+  const campos = caminho === t.foto_etiqueta ? { foto_etiqueta: null } : { fotos: (t.fotos || []).filter((c) => c !== caminho) };
+  const { error } = await supabase.from('trocas').update(campos).eq('id', t.id);
+  if (error) throw new Error(error.code === '42501' ? 'Você não tem permissão para fazer isso.' : 'Não foi possível remover a foto.');
+  await supabase.storage.from('trocas').remove([caminho]); // se falhar, o arquivo só fica órfão na pasta
 }
 
 const LOJA = {
@@ -220,7 +228,7 @@ export async function abaTrocas(corpo, ctx) {
         ? String(h`${itens.map((i, k) => h`<figure style="margin:0;display:flex;flex-direction:column;gap:6px;align-items:flex-start">
             <a href="${urls[k]}" target="_blank" rel="noopener"><img src="${urls[k]}" alt="${i.rotulo}" style="width:110px;height:110px;object-fit:cover;border-radius:10px;border:1px solid var(--linha,#ffffff22)"></a>
             <figcaption class="mut" style="font-size:12px">${i.rotulo}</figcaption>
-            <button type="button" class="lnk" style="font-size:12px" data-baixar="${i.caminho}" data-nome="${i.arquivo}">${icp.baixo(12)} Baixar</button></figure>`)}`)
+            <span style="display:flex;gap:12px"><button type="button" class="lnk" style="font-size:12px" data-baixar="${i.caminho}" data-nome="${i.arquivo}">${icp.baixo(12)} Baixar</button>${podeEditar ? h`<button type="button" class="lnk alerta-txt" style="font-size:12px" data-remover-foto="${i.caminho}" data-troca-id="${t.id}">${icp.lixo(12)} Remover</button>` : ''}</span></figure>`)}`)
         : String(h`<span class="mut" style="font-size:13px">Não foi possível abrir as fotos.</span>`);
     });
   }
@@ -234,6 +242,15 @@ export async function abaTrocas(corpo, ctx) {
     if (bx) {
       try { const u = await painel.trocas.urlBaixar(bx.dataset.baixar, bx.dataset.nome); const a = document.createElement('a'); a.href = u; a.download = bx.dataset.nome; document.body.append(a); a.click(); a.remove(); }
       catch (err) { toast(err.message, 'erro'); }
+      return;
+    }
+    const rf = e.target.closest('[data-remover-foto]');
+    if (rf) {
+      const t = achar(rf.dataset.trocaId);
+      const etq = rf.dataset.removerFoto === t.foto_etiqueta;
+      if (!(await confirmar(`Remover esta foto ${etq ? 'da etiqueta' : 'do defeito'} da troca #${t.numero}? Ela é apagada de vez.`, { titulo: 'Remover foto', botao: 'Remover' }))) return;
+      try { await removerFoto(t, rf.dataset.removerFoto); toast('Foto removida.', 'ok'); carregar(); }
+      catch (err) { toast(err.message || 'Não foi possível remover a foto.', 'erro'); }
       return;
     }
     const fc = e.target.closest('[data-ficha]');
