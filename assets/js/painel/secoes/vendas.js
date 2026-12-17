@@ -2,11 +2,48 @@
 import { painel, fmt } from '../../api.js';
 import { h, raw, $, $$, debounce } from '../../html.js';
 import {
-  icp, ROT, pill, opcoes, toast, gaveta, pedirTexto, carregando, vazio, erroBloco,
+  icp, ROT, pill, opcoes, toast, confirmar, gaveta, pedirTexto, carregando, vazio, erroBloco,
   barraPeriodo, ligarPeriodo, lerPeriodo, datasDoPeriodo, paginacao, localParaIso, zapCliente
 } from '../ui.js';
 
 const POR_PAGINA = 20;
+
+// ---------------------------------------------------------------------
+// A receber: vendas aguardando pagamento, com quanto cai na conta e quanto vai para a Split
+const parteConta = (v) => (v.forma_pagamento === 'credito_split' ? v.total * 0.4 : Number(v.total));
+const parteSplit = (v) => (v.forma_pagamento === 'credito_split' ? v.total * 0.6 : 0);
+const diaLocal = (iso) => new Date(new Date(iso).getTime() - 3 * 3600e3).toISOString().slice(0, 10);
+export async function cardAReceber(ctx, { compacto = false } = {}) {
+  let vs;
+  try { vs = await painel.vendas.aReceber(); } catch (err) { return h`<div class="card">${erroBloco(err)}</div>`; }
+  if (compacto && !vs.length) return '';
+  const hoje = diaLocal(new Date().toISOString());
+  const soma = (fn) => vs.reduce((a, v) => a + fn(v), 0);
+  const quando = (v) => {
+    if (!v.entrega_em) return h`<span class="mut">${v.entrega_tipo === 'retirada' ? 'retirada' : 'entrega'} a agendar</span>`;
+    const d = diaLocal(v.entrega_em);
+    return h`${d < hoje ? h`<span class="alerta-txt">${fmt.dataHora(v.entrega_em)} · passou</span>` : d === hoje ? h`<span class="clr">hoje, ${fmt.hora(v.entrega_em)}</span>` : fmt.dataHora(v.entrega_em)}`;
+  };
+  const resumo = h`<div class="gk" style="margin-top:12px;grid-template-columns:repeat(auto-fit,minmax(140px,1fr))">
+      <div><span class="rot">A receber</span><div class="num" style="font-size:28px">${fmt.reaisCentavos(soma((v) => Number(v.total)))}</div><span class="mut" style="font-size:12px">${vs.length} venda(s)</span></div>
+      <div><span class="rot">Cai na conta</span><div class="num" style="font-size:28px">${fmt.reaisCentavos(soma(parteConta))}</div></div>
+      <div><span class="rot">Vai para a Split</span><div class="num" style="font-size:28px">${fmt.reaisCentavos(soma(parteSplit))}</div></div>
+    </div>`;
+  if (compacto) {
+    return h`<div class="card"><div class="hd"><span class="rot">A receber</span><a class="lnk" href="#/vendas">Ver vendas</a></div>${resumo}
+      <ul class="lst" style="margin-top:12px">${vs.slice(0, 4).map((v) => h`<li><span style="flex:1;min-width:0"><span class="clr">#${v.numero} · ${v.cliente}</span><span class="sub">${ROT.formas[v.forma_pagamento] || 'forma não informada'} · ${quando(v)}</span></span><span class="tn clr">${fmt.reais(v.total)}</span></li>`)}</ul></div>`;
+  }
+  return h`<div class="card pilha" data-areceber><div class="hd"><span class="rot">A receber</span><span class="mut" style="font-size:12px">vendas aguardando pagamento, de qualquer data</span></div>
+    ${vs.length ? h`${resumo}<div class="tabela"><table class="tbl"><thead><tr><th>Venda</th><th>Cliente</th><th>Pagamento</th><th>Entrega / retirada</th><th class="r">Total</th><th class="r">Na conta</th><th class="r">Na Split</th><th></th></tr></thead><tbody>
+      ${vs.map((v) => { const zap = zapCliente(v.whatsapp, `Olá, ${v.cliente.split(' ')[0]}! Aqui é da LS Colchões, sobre a sua compra #${v.numero}.`);
+        return h`<tr><td><button type="button" class="lnk" data-abrir="${v.id}" style="font-weight:600">#${v.numero}</button><span class="sub">${fmt.data(v.data_venda)}</span></td>
+          <td>${v.cliente}${zap ? h`<span class="sub"><a href="${zap}" target="_blank" rel="noopener">WhatsApp</a></span>` : ''}</td>
+          <td>${ROT.formas[v.forma_pagamento] || h`<span class="mut">não informada</span>`}${v.parcelas > 1 ? h`<span class="sub">${v.parcelas}x</span>` : ''}</td>
+          <td>${quando(v)}</td>
+          <td class="r clr">${fmt.reaisCentavos(v.total)}</td><td class="r">${fmt.reaisCentavos(parteConta(v))}</td><td class="r">${parteSplit(v) ? fmt.reaisCentavos(parteSplit(v)) : h`<span class="mut">—</span>`}</td>
+          <td class="r">${ctx.pode.vender ? h`<button type="button" class="btn btn-p" data-recebido="${v.id}" data-numero="${v.numero}" data-split="${parteSplit(v)}">${icp.check(14)} Recebido</button>` : ''}</td></tr>`; })}
+    </tbody></table></div>` : vazio('Nenhuma venda esperando pagamento.')}</div>`;
+}
 const ordinal = (n) => (n ? `${n}ª compra` : '');
 
 export default async function vendas(el, ctx) {
@@ -18,6 +55,7 @@ export default async function vendas(el, ctx) {
   el.innerHTML = String(h`
     <div class="cabeca"><div><h1>Vendas</h1><p>Todas as vendas da loja, com status de pagamento e entrega.</p></div>
       ${ctx.pode.vender ? h`<button class="btn btn-g" data-acao="nova">${icp.mais()} Nova venda</button>` : ''}</div>
+    <div data-receber style="margin-bottom:22px"></div>
     ${barraPeriodo(per)}
     <div class="card pilha">
       <div class="seg" role="tablist" data-abas></div>
@@ -61,10 +99,21 @@ export default async function vendas(el, ctx) {
     } catch (err) { lista.innerHTML = String(erroBloco(err)); }
   }
 
-  const recarregar = () => { carregarAbas(); carregar(); };
+  const caixaReceber = $('[data-receber]', el);
+  async function carregarReceber() { caixaReceber.innerHTML = String(await cardAReceber(ctx)); }
+  const recarregar = () => { carregarAbas(); carregar(); carregarReceber(); };
   ligarPeriodo(el, (p) => { per = p; f.pagina = 0; recarregar(); });
 
-  el.addEventListener('click', (e) => {
+  el.addEventListener('click', async (e) => {
+    const rec = e.target.closest('[data-recebido]');
+    if (rec) {
+      const sp = Number(rec.dataset.split) || 0;
+      if (!(await confirmar(`Confirmar o pagamento da venda #${rec.dataset.numero}?${sp ? ` Entram ${fmt.reaisCentavos(sp)} no saldo da Split.` : ''}`, { titulo: 'Pagamento recebido', botao: 'Confirmar', perigo: false }))) return;
+      try { await painel.vendas.alterarStatus(rec.dataset.recebido, 'a_entregar'); toast('Pagamento registrado.', 'ok'); recarregar(); } catch (err) { toast(err.message, 'erro'); }
+      return;
+    }
+    const ab = e.target.closest('[data-abrir]');
+    if (ab) return detalheVenda(ctx, ab.dataset.abrir, recarregar);
     const aba = e.target.closest('[data-status]');
     if (aba) { f.status = aba.dataset.status; f.pagina = 0; $$('[data-status]', abas).forEach((b) => b.setAttribute('aria-selected', String(b === aba))); return carregar(); }
     const pg = e.target.closest('[data-pagina]');
@@ -131,7 +180,7 @@ export async function detalheVenda(ctx, vendaId, aoMudar = () => {}) {
             if (motivo == null) return;
             await painel.vendas.cancelar(v.id, motivo); toast('Venda cancelada e reserva de estoque liberada.', 'ok');
           } else if (a === 'troca') {
-            const { novaTroca } = await import('../trocas.js?v=20261217e');
+            const { novaTroca } = await import('../trocas.js?v=20261217f');
             if (!(await novaTroca(ctx, { tipo: 'cliente', clienteId: v.cliente_id, clienteNome: v.cliente, vendaId: v.id }))) return;
           } else if (a === 'agendar') {
             const { agendarEntrega } = await import('./entregas.js');

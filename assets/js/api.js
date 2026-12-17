@@ -274,6 +274,9 @@ export const painel = {
       const { data, error, count } = await q;
       return { itens: ok({ data, error }), total: count ?? 0 };
     },
+    /** Vendas aguardando pagamento (qualquer data), da entrega mais próxima para a mais distante */
+    aReceber: () => supabase.from('v_vendas').select('id, numero, data_venda, cliente, cliente_id, whatsapp, total, forma_pagamento, parcelas, entrega_tipo, entrega_em, itens')
+      .eq('status', 'aguardando_pagamento').order('entrega_em', { ascending: true, nullsFirst: false }).order('data_venda').then(ok),
     /** Quantidade por status no período (abas da lista) */
     async contagem({ de, ate } = {}) {
       let q = supabase.from('vendas').select('status');
