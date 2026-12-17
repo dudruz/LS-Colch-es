@@ -82,6 +82,15 @@ export default async function fechamento(el, ctx) {
           ${tabela([['Pedido'], ['Situação'], ['Previsão'], ['Peças', 1], ['Custo', 1]], fb.a_caminho.map((p) => h`<tr><td>${p.codigo || '—'}</td><td>${ROT.pedidos[p.status] || p.status}</td><td>${dataBR(p.previsao)}</td><td class="r">${p.itens}</td><td class="r">${fmt.reais(p.custo)}</td></tr>`), 'Nenhum pedido a caminho.')}</div>
       </section>
 
+      ${d.split ? h`<section class="pilha" style="gap:14px"><span class="rot">Saldo da Split (Ortobom)</span>
+        <div class="gk">
+          ${kpi('Vendas na Split', fmt.reais(d.split.vendas_split), 'vendidas no mês')}
+          ${kpi('Entrou no saldo', fmt.reais(d.split.entradas), '60% das vendas pagas')}
+          ${kpi('Usado em pedidos', fmt.reais(d.split.usado))}
+          ${kpi('Saldo no fim do mês', fmt.reais(d.split.saldo_fim), `começou com ${fmt.reais(d.split.saldo_inicio)}${Number(d.split.ajustes) ? ` · ajustes ${fmt.reais(d.split.ajustes)}` : ''}`)}
+        </div>
+      </section>` : ''}
+
       <section class="pilha" style="gap:14px"><span class="rot">Trocas com a fábrica</span>
         <div class="gk">
           ${kpi('Abertas no mês', String(tr.abertas_no_mes))}

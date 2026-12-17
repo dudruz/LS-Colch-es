@@ -45,7 +45,7 @@ export const ROT = {
   etapas: { novo: 'Novo', atendimento: 'Em atendimento', orcamento: 'Orçamento', vendido: 'Vendido', perdido: 'Perdido' },
   etapaCor: { novo: '#B9D0F0', atendimento: '#C9A65A', orcamento: '#E8D6A8', vendido: '#7FD1AE', perdido: '#8D9BAE' },
   origens: { site: 'Site', whatsapp: 'WhatsApp', instagram: 'Instagram', loja: 'Loja', indicacao: 'Indicação', outro: 'Outro' },
-  formas: { pix: 'Pix', credito: 'Crédito', debito: 'Débito', dinheiro: 'Dinheiro', boleto: 'Boleto', crediario: 'Crediário', misto: 'Misto' },
+  formas: { pix: 'Pix', credito: 'Crédito normal', credito_split: 'Crédito na Split', debito: 'Débito', dinheiro: 'Dinheiro', boleto: 'Boleto', crediario: 'Crediário', misto: 'Misto' },
   tiposEntrega: { entrega: 'Entrega', entrega_montagem: 'Entrega + montagem', retirada: 'Retirada na loja', coleta: 'Coleta', troca: 'Troca' },
   statusEntrega: { agendada: 'Agendada', em_rota: 'Em rota', concluida: 'Concluída', reagendar: 'Reagendar', cancelada: 'Cancelada' },
   statusEntregaClasse: { agendada: 'st-info', em_rota: 'st-wait', concluida: 'st-ok', reagendar: 'st-warn', cancelada: 'st-mute' },

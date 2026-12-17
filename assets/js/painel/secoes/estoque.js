@@ -2,7 +2,7 @@
 import { painel, fmt } from '../../api.js';
 import { h, raw, $, $$, debounce } from '../../html.js';
 import { icp, ROT, toast, modal, confirmar, carregando, vazio, erroBloco } from '../ui.js';
-import { abaTrocas, novaTroca } from '../trocas.js?v=20261217d';
+import { abaTrocas, novaTroca } from '../trocas.js?v=20261217e';
 
 const PASSOS = ['pedido', 'faturado', 'em_transito', 'recebido'];
 const EM_ROTA = ['pedido', 'faturado', 'em_transito'];
@@ -11,12 +11,13 @@ const dataCurta = (iso) => (iso ? iso.slice(8, 10) + '/' + iso.slice(5, 7) : '')
 
 export default async function estoque(el, ctx) {
   if (typeof ctx.pode.editar !== 'function') ctx.pode = { ...ctx.pode, ver: () => true, editar: () => !!(ctx.pode.admin || ctx.pode.vender) }; // compatível com app.js antigo em cache
-  const aba = ['comprar', 'pedidos', 'trocas', 'movimentos'].includes(ctx.params[0]) ? ctx.params[0] : 'matriz';
+  const abas = ['comprar', 'pedidos', 'trocas', 'movimentos', ...(ctx.pode.admin ? ['split'] : [])];
+  const aba = abas.includes(ctx.params[0]) ? ctx.params[0] : 'matriz';
   el.innerHTML = String(h`
     <div class="cabeca"><div><h1>Estoque</h1><p>Disponível = em estoque menos o que já está reservado em vendas a entregar e o que está travado em troca (*).</p></div>
       ${ctx.pode.editar('estoque') ? h`<div style="display:flex;gap:10px;flex-wrap:wrap"><button class="btn" data-acao="troca">${icp.troca(18)} Nova troca</button><button class="btn btn-g" data-acao="pedido">${icp.mais()} Pedido à fábrica</button></div>` : ''}</div>
     <div class="seg" role="tablist">
-      ${[['matriz', 'Estoque por tamanho'], ['comprar', 'O que pedir'], ['pedidos', 'Pedidos à fábrica'], ['trocas', 'Trocas'], ['movimentos', 'Movimentações']].map(([k, t]) => h`<a class="sb" role="tab" href="#/estoque${k === 'matriz' ? '' : '/' + k}" aria-selected="${String(aba === k)}" style="display:inline-flex;align-items:center;text-decoration:none">${t}</a>`)}
+      ${[['matriz', 'Estoque por tamanho'], ['comprar', 'O que pedir'], ['pedidos', 'Pedidos à fábrica'], ['trocas', 'Trocas'], ['movimentos', 'Movimentações'], ...(ctx.pode.admin ? [['split', 'Saldo Split']] : [])].map(([k, t]) => h`<a class="sb" role="tab" href="#/estoque${k === 'matriz' ? '' : '/' + k}" aria-selected="${String(aba === k)}" style="display:inline-flex;align-items:center;text-decoration:none">${t}</a>`)}
     </div>
     <div data-corpo class="pilha" style="gap:22px">${carregando()}</div>`);
   const corpo = $('[data-corpo]', el);
@@ -31,6 +32,7 @@ export default async function estoque(el, ctx) {
   if (aba === 'pedidos') return pedidos(corpo, ctx);
   if (aba === 'trocas') return abaTrocas(corpo, ctx);
   if (aba === 'movimentos') return movimentos(corpo);
+  if (aba === 'split') return abaSplit(corpo, ctx);
   return matriz(corpo, ctx);
 }
 
@@ -219,7 +221,8 @@ async function pedidos(corpo, ctx) {
   let filtro = 'rota';
   let ps = [];
   async function render() {
-    try { ps = await painel.estoque.pedidos(); } catch (err) { corpo.innerHTML = String(erroBloco(err)); return; }
+    let saldoSplit = null;
+    try { [ps, saldoSplit] = await Promise.all([painel.estoque.pedidos(), ctx.pode.admin ? painel.split.saldo().catch(() => null) : null]); } catch (err) { corpo.innerHTML = String(erroBloco(err)); return; }
     const hoje = hojeISO();
     const emRota = ps.filter((p) => EM_ROTA.includes(p.status));
     const lista = filtro === 'rota' ? emRota : ps;
@@ -231,7 +234,7 @@ async function pedidos(corpo, ctx) {
     corpo.innerHTML = String(h`
       <div class="hd" style="align-items:center">
         <div class="chips"><button class="chip" data-filtro="rota" aria-pressed="${String(filtro === 'rota')}">Em rota (${emRota.length})</button><button class="chip" data-filtro="todos" aria-pressed="${String(filtro === 'todos')}">Todos (${ps.length})</button></div>
-        <span class="mut" style="font-size:13px">${pecasRota} peça(s) a caminho${atrasados ? raw(` · <span class="alerta-txt">${atrasados} pedido(s) atrasado(s)</span>`) : ''}</span>
+        <span class="mut" style="font-size:13px">${saldoSplit != null ? h`<a href="#/estoque/split" class="lnk">Saldo na Split: ${fmt.reaisCentavos(saldoSplit)}</a> · ` : ''}${pecasRota} peça(s) a caminho${atrasados ? raw(` · <span class="alerta-txt">${atrasados} pedido(s) atrasado(s)</span>`) : ''}</span>
       </div>
       ${lista.length ? h`${lista.map((p) => {
       const passo = PASSOS.indexOf(p.status);
@@ -248,6 +251,12 @@ async function pedidos(corpo, ctx) {
           ${itens.map((i) => h`<tr><td>${i.produto_variacoes?.produtos?.nome || '—'}</td><td>${i.produto_variacoes?.tamanho_codigo || ''}</td><td class="mut">${i.produto_variacoes?.sku || ''}</td><td class="r">${i.quantidade}</td>
             ${veCusto ? h`<td class="r">${i.custo_unitario != null ? fmt.reaisCentavos(i.custo_unitario) : h`<span class="alerta-txt">—</span>`}</td><td class="r">${i.custo_unitario != null ? fmt.reaisCentavos(i.quantidade * i.custo_unitario) : ''}</td>` : ''}</tr>`)}
         </tbody></table></div>
+        ${saldoSplit != null && p.status !== 'cancelado' && (Number(p.split_usado) > 0 || (EM_ROTA.includes(p.status) && totalPedido(itens) > 0)) ? (() => {
+          const usado = Number(p.split_usado) || 0, tot = totalPedido(itens);
+          return h`<div class="hd" style="font-size:13px;padding:10px 14px;border:1px solid var(--linha);border-radius:12px">
+            <span>${usado > 0 ? h`Pago com saldo da Split: <span class="clr">${fmt.reaisCentavos(usado)}</span>${tot > usado ? h` · completar de outra forma: <span class="clr">${fmt.reaisCentavos(tot - usado)}</span>` : ''}` : h`<span class="mut">Não usa saldo da Split</span>`}</span>
+            ${ctx.pode.editar('estoque') ? h`<button type="button" class="lnk" data-split="${p.id}">${usado > 0 ? 'Alterar' : 'Usar saldo da Split'}</button>` : ''}</div>`;
+        })() : ''}
         ${veCusto && ctx.pode.editar('estoque') && p.status !== 'cancelado' ? h`<div><button type="button" class="lnk" data-custos="${p.id}" style="font-size:13px">${semCusto(itens) ? 'Lançar custos deste pedido' : 'Alterar custos deste pedido'}</button></div>` : ''}
         ${p.observacao ? h`<p class="mut" style="margin:0;font-size:13px">${p.observacao}</p>` : ''}
         ${ctx.pode.editar('estoque') && !['recebido', 'cancelado'].includes(p.status) ? h`<div style="display:flex;gap:10px;flex-wrap:wrap">
@@ -260,6 +269,29 @@ async function pedidos(corpo, ctx) {
   corpo.addEventListener('click', async (e) => {
     const fl = e.target.closest('[data-filtro]');
     if (fl) { filtro = fl.dataset.filtro; return render(); }
+    const sp = e.target.closest('[data-split]');
+    if (sp) {
+      const p = ps.find((x) => x.id === sp.dataset.split);
+      const usado = Number(p.split_usado) || 0, tot = (p.pedido_fabrica_itens || []).reduce((a, i) => a + i.quantidade * Number(i.custo_unitario || 0), 0);
+      const saldo = await painel.split.saldo();
+      const disponivel = Math.round((saldo + usado) * 100) / 100;
+      const sugestao = usado || Math.min(disponivel, tot || disponivel);
+      const ok = await modal({
+        titulo: `Saldo da Split no pedido ${p.codigo || ''}`, confirmar: 'Salvar',
+        corpo: h`<p class="mut" style="margin:0;font-size:13px">Disponível para este pedido: <span class="clr">${fmt.reaisCentavos(disponivel)}</span>${tot ? h` · total do pedido: <span class="clr">${fmt.reaisCentavos(tot)}</span>` : ''}</p>
+          <label class="lbl">Usar do saldo (R$)<input class="inp" name="valor" type="number" step="0.01" min="0" max="${disponivel}" value="${sugestao.toFixed(2)}"></label>
+          <p class="mut" style="margin:0;font-size:12px">Coloque 0 para não usar. O que faltar você completa de outra forma.</p>`,
+        async aoConfirmar(f) {
+          const v = Number(f.get('valor')) || 0;
+          if (v < 0) throw new Error('Use um valor positivo.');
+          if (v > disponivel + 0.001) throw new Error(`O saldo disponível é ${fmt.reaisCentavos(disponivel)}.`);
+          await painel.estoque.usarSplit(p.id, v);
+          toast('Saldo da Split atualizado.', 'ok');
+        }
+      });
+      if (ok) render();
+      return;
+    }
     const cu = e.target.closest('[data-custos]');
     if (cu) {
       const p = ps.find((x) => x.id === cu.dataset.custos);
@@ -308,7 +340,7 @@ async function pedidos(corpo, ctx) {
 
 export async function novoPedido(ctx, aoSalvar, itensIniciais = []) {
   const veCusto = ctx.pode.ver('produtos');
-  const [linhas, custos] = await Promise.all([painel.estoque.matriz(), veCusto ? painel.estoque.custosAtuais().catch(() => ({})) : {}]);
+  const [linhas, custos, saldoSplit] = await Promise.all([painel.estoque.matriz(), veCusto ? painel.estoque.custosAtuais().catch(() => ({})) : {}, ctx.pode.admin ? painel.split.saldo().catch(() => null) : null]);
   const ativas = linhas.filter((l) => l.ativo);
   const opcoesVar = h`<option value="">Escolha</option>${ativas.map((l) => h`<option value="${l.variacao_id}">${l.produto} · ${l.tamanho} (disp. ${l.disponivel}${l.a_caminho ? ', a caminho ' + l.a_caminho : ''})</option>`)}`;
   const linhaItem = (varId = '', qtd = 1) => {
@@ -329,6 +361,8 @@ export async function novoPedido(ctx, aoSalvar, itensIniciais = []) {
     corpo: h`<div class="g2"><label class="lbl">Código do pedido<input class="inp" name="codigo" placeholder="Ex.: ORT-2026-118"></label><label class="lbl">Previsão de chegada<input class="inp" name="previsao" type="date"></label></div>
       <div class="pilha" data-itens style="gap:10px"></div>
       <div style="display:flex;gap:16px;flex-wrap:wrap"><button type="button" class="lnk" data-add>${icp.mais(14)} Adicionar item</button><button type="button" class="lnk" data-sugerir>Sugerir itens abaixo do mínimo</button></div>
+      ${saldoSplit != null ? h`<div class="g2" style="align-items:end"><label class="lbl">Usar saldo da Split (R$)<input class="inp" name="split" type="number" step="0.01" min="0" max="${saldoSplit}" value="0"></label>
+        <p class="mut" style="margin:0 0 10px;font-size:13px" data-split-info>Saldo disponível: <span class="clr">${fmt.reaisCentavos(saldoSplit)}</span></p></div>` : ''}
       ${veCusto ? h`<p class="mut" style="margin:0;font-size:12px">Custo unitário: quanto vai pagar por peça neste pedido, já com desconto. Pode deixar em branco e lançar depois no card do pedido.</p>` : ''}
       <label class="lbl">Observação<textarea class="inp" name="observacao" maxlength="500"></textarea></label>`,
     aoAbrir(form) {
@@ -336,6 +370,20 @@ export async function novoPedido(ctx, aoSalvar, itensIniciais = []) {
       if (itensIniciais.length) itensIniciais.forEach((i) => caixa.append(linhaItem(i.variacaoId, i.quantidade)));
       else caixa.append(linhaItem());
       if (veCusto) form.addEventListener('change', (e) => { if (e.target.matches('[data-v]')) dicaCusto(e.target.closest('[data-item]')); });
+      // Split: sugere usar o saldo até o total dos custos digitados, enquanto você não mexer no campo
+      const campoSplit = form.elements.split;
+      if (campoSplit) {
+        let mexeu = false;
+        campoSplit.addEventListener('input', () => { mexeu = true; atualizarSplit(); });
+        const atualizarSplit = () => {
+          const tot = $$('[data-item]', form).reduce((a, d) => a + (Number($('[data-q]', d).value) || 0) * (Number($('[data-cu]', d)?.value) || 0), 0);
+          if (!mexeu) campoSplit.value = Math.min(saldoSplit, tot).toFixed(2);
+          const usa = Number(campoSplit.value) || 0;
+          $('[data-split-info]', form).innerHTML = String(h`Saldo disponível: <span class="clr">${fmt.reaisCentavos(saldoSplit)}</span>${tot ? h`<br>Total do pedido: <span class="clr">${fmt.reaisCentavos(tot)}</span>${tot > usa ? h` · completar: <span class="clr">${fmt.reaisCentavos(tot - usa)}</span>` : ''}` : ''}`);
+        };
+        form.addEventListener('input', (e) => { if (e.target.matches('[data-q],[data-cu]')) atualizarSplit(); });
+        form.addEventListener('click', (e) => { if (e.target.closest('[data-rem]')) setTimeout(atualizarSplit); });
+      }
       form.addEventListener('click', (e) => {
         if (e.target.closest('[data-add]')) caixa.append(linhaItem());
         if (e.target.closest('[data-rem]')) e.target.closest('[data-item]').remove();
@@ -352,11 +400,62 @@ export async function novoPedido(ctx, aoSalvar, itensIniciais = []) {
         const cu = $('[data-cu]', d)?.value;
         return { variacaoId: $('[data-v]', d).value, quantidade: Number($('[data-q]', d).value) || 0, custo: cu ? Number(cu) : null };
       }).filter((i) => i.variacaoId && i.quantidade > 0);
-      await painel.estoque.criarPedido({ codigo: f.get('codigo') || null, previsao: f.get('previsao') || null, observacao: f.get('observacao') || null, itens });
-      toast('Pedido registrado.', 'ok');
+      const splitUsado = Number(f.get('split')) || 0;
+      if (splitUsado < 0 || (saldoSplit != null && splitUsado > saldoSplit + 0.001)) throw new Error(`O saldo da Split é ${fmt.reaisCentavos(saldoSplit || 0)}.`);
+      const ped = await painel.estoque.criarPedido({ codigo: f.get('codigo') || null, previsao: f.get('previsao') || null, observacao: f.get('observacao') || null, itens, splitUsado });
+      if (ped.split_aviso) toast(`Pedido registrado, mas o saldo da Split não foi usado: ${ped.split_aviso}`, 'erro');
+      else toast('Pedido registrado.', 'ok');
     }
   });
   if (ok) aoSalvar?.();
+}
+
+// ---------------------------------------------------------------------
+// Saldo da Split: venda no crédito da Split deixa 60% de saldo para pagar pedidos à Ortobom
+const TIPOS_SPLIT = { venda: ['Venda', 'st-ok'], estorno: ['Estorno', 'st-warn'], pedido: ['Pedido', 'st-info'], ajuste: ['Ajuste', 'st-mute'] };
+async function abaSplit(corpo, ctx) {
+  async function render() {
+    let ext;
+    try { ext = await painel.split.extrato(); } catch (err) { corpo.innerHTML = String(erroBloco(err)); return; }
+    const saldo = ext.length ? Number(ext[0].saldo_apos) : 0;
+    const mes = hojeISO().slice(0, 7);
+    const doMes = ext.filter((m) => new Date(new Date(m.criado_em).getTime() - 3 * 3600e3).toISOString().slice(0, 7) === mes);
+    const soma = (tipos) => doMes.filter((m) => tipos.includes(m.tipo)).reduce((a, m) => a + Number(m.valor), 0);
+    corpo.innerHTML = String(h`
+      <div class="gk">
+        <div class="card kpi"><span class="rot">Saldo na Split</span><span class="num">${fmt.reaisCentavos(saldo)}</span><span class="delta mut">para usar em pedidos à Ortobom</span></div>
+        <div class="card kpi"><span class="rot">Entrou no mês</span><span class="num">${fmt.reaisCentavos(soma(['venda', 'estorno']))}</span><span class="delta mut">60% das vendas pagas na Split</span></div>
+        <div class="card kpi"><span class="rot">Usado em pedidos no mês</span><span class="num">${fmt.reaisCentavos(-soma(['pedido']))}</span><span class="delta mut">&nbsp;</span></div>
+      </div>
+      <div class="card pilha">
+        <div class="hd"><span class="rot">Extrato</span><button type="button" class="btn btn-p" data-ajustar>Ajustar saldo</button></div>
+        ${ext.length ? h`<div class="tabela"><table class="tbl"><thead><tr><th>Quando</th><th>Movimento</th><th>Descrição</th><th class="r">Valor</th><th class="r">Saldo</th></tr></thead><tbody>
+          ${ext.map((m) => { const [rot, cls] = TIPOS_SPLIT[m.tipo] || [m.tipo, 'st-mute'];
+            return h`<tr><td>${fmt.dataHora(m.criado_em)}</td><td><span class="pill ${cls}">${rot}</span></td>
+              <td style="white-space:normal">${m.motivo || ''}${m.cliente ? h`<span class="sub">${m.cliente}</span>` : ''}${m.tipo === 'ajuste' && m.criado_por_nome ? h`<span class="sub">por ${m.criado_por_nome}</span>` : ''}</td>
+              <td class="r ${Number(m.valor) < 0 ? 'alerta-txt' : 'clr'}">${Number(m.valor) > 0 ? '+' : '−'} ${fmt.reaisCentavos(Math.abs(m.valor))}</td><td class="r">${fmt.reaisCentavos(m.saldo_apos)}</td></tr>`; })}
+        </tbody></table></div>` : vazio('Nenhum movimento ainda. O saldo começa em R$ 0,00.')}
+        <p class="mut" style="margin:0;font-size:12px">Na venda em “Crédito na Split” (até 12x), 40% caem na conta da loja e 60% entram aqui quando o pagamento é marcado como recebido. Venda cancelada devolve; pedido à fábrica que usa o saldo desconta. Use “Ajustar saldo” para acertar com o extrato da Blu.</p>
+      </div>`);
+  }
+  corpo.addEventListener('click', async (e) => {
+    if (!e.target.closest('[data-ajustar]')) return;
+    const ok = await modal({
+      titulo: 'Ajustar saldo da Split', confirmar: 'Lançar ajuste',
+      corpo: h`<div class="g2"><label class="lbl">Tipo<select class="inp" name="sinal"><option value="1">Entrada (+)</option><option value="-1">Saída (−)</option></select></label>
+        <label class="lbl">Valor (R$)<input class="inp" name="valor" type="number" step="0.01" min="0.01" required></label></div>
+        <label class="lbl">Motivo<input class="inp" name="motivo" maxlength="200" required placeholder="Ex.: conferido com o extrato da Blu"></label>`,
+      async aoConfirmar(f) {
+        const v = Number(f.get('valor')) || 0, motivo = String(f.get('motivo') || '').trim();
+        if (v <= 0) throw new Error('Informe o valor.');
+        if (!motivo) throw new Error('Informe o motivo do ajuste.');
+        await painel.split.ajustar(Math.round(v * Number(f.get('sinal')) * 100) / 100, motivo);
+        toast('Ajuste lançado.', 'ok');
+      }
+    });
+    if (ok) render();
+  });
+  await render();
 }
 
 // ---------------------------------------------------------------------
