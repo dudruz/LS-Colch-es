@@ -426,6 +426,73 @@ export const painel = {
     receberPedido: (id) => supabase.rpc('receber_pedido_fabrica', { p_pedido: id }).then(ok)
   },
 
+  // ---------------- TROCAS (Ortobom) ----------------
+  // Um produto por troca. Troca da loja trava o item avariado no estoque até o novo chegar.
+  trocas: {
+    listar({ abertas = false, vendaId = null, limite = 200 } = {}) {
+      let q = supabase.from('trocas')
+        .select('*, produto_variacoes(id, sku, tamanho_codigo, produtos(nome), produto_custos(custo)), clientes(id, nome, whatsapp), vendas(id, numero)')
+        .order('criado_em', { ascending: false }).limit(limite);
+      if (abertas) q = q.in('status', ['aprovada', 'a_caminho', 'chegou', 'concluida']);
+      if (vendaId) q = q.eq('venda_id', vendaId);
+      return q.then(ok);
+    },
+    /** Resumo para a visão geral: contagem por etapa, atrasadas e custo parado */
+    async resumo() {
+      const linhas = ok(await supabase.from('trocas')
+        .select('id, tipo, status, previsao, produto_variacoes(produto_custos(custo))')
+        .in('status', ['aprovada', 'a_caminho', 'chegou', 'concluida']));
+      const hoje = hojeSP();
+      const custo = (t) => Number(t.produto_variacoes?.produto_custos?.custo ?? t.produto_variacoes?.produto_custos?.[0]?.custo ?? 0);
+      const esperando = linhas.filter((t) => ['aprovada', 'a_caminho'].includes(t.status));
+      return {
+        porEtapa: linhas.reduce((a, t) => ({ ...a, [t.status]: (a[t.status] || 0) + 1 }), {}),
+        travadas: esperando.filter((t) => t.tipo === 'loja').length,
+        atrasadas: esperando.filter((t) => t.previsao && t.previsao < hoje).length,
+        custoParado: esperando.reduce((a, t) => a + custo(t), 0),
+        total: linhas.length
+      };
+    },
+    async criar(t, fotos = []) {
+      const caminhos = [];
+      for (const arquivo of fotos) caminhos.push(await painel.trocas.enviarFoto(arquivo));
+      return supabase.from('trocas').insert({ ...t, fotos: caminhos, criado_por: await meuId() }).select().single().then(ok);
+    },
+    async enviarFoto(arquivo) {
+      const ext = (arquivo.name.split('.').pop() || 'jpg').toLowerCase().replace(/[^a-z0-9]/g, '') || 'jpg';
+      const caminho = `${hojeSP().slice(0, 7)}/${crypto.randomUUID()}.${ext}`;
+      ok(await supabase.storage.from('trocas').upload(caminho, arquivo, { upsert: false }));
+      return caminho;
+    },
+    async adicionarFotos(troca, arquivos) {
+      const novos = [];
+      for (const a of arquivos) novos.push(await painel.trocas.enviarFoto(a));
+      return supabase.from('trocas').update({ fotos: [...(troca.fotos || []), ...novos] }).eq('id', troca.id).select().single().then(ok);
+    },
+    /** Links temporários (1 h) para ver as fotos: a pasta é privada */
+    async urlsFotos(caminhos = []) {
+      if (!caminhos.length) return [];
+      const { data, error } = await supabase.storage.from('trocas').createSignedUrls(caminhos, 3600);
+      if (error) return [];
+      return data.map((d) => d.signedUrl).filter(Boolean);
+    },
+    atualizar: (id, campos) => supabase.from('trocas').update(campos).eq('id', id).select().single().then(ok),
+    /** Vendas do cliente, para ligar a troca à venda certa */
+    vendasDoCliente: (clienteId) => supabase.from('v_vendas').select('id, numero, data_venda, itens, total, status')
+      .eq('cliente_id', clienteId).neq('status', 'cancelada').order('data_venda', { ascending: false }).limit(20).then(ok)
+  },
+
+  // ---------------- FECHAMENTO DO MÊS ----------------
+  fechamento: {
+    /** mes: 'AAAA-MM-01' */
+    obter: (mes) => supabase.rpc('painel_fechamento', { p_mes: mes }).then(ok),
+    salvar: (mes, campos) => supabase.from('fechamentos_mes').upsert({ mes, ...campos }).select().single().then(ok),
+    async conferir(mes, observacoes) {
+      return supabase.from('fechamentos_mes')
+        .upsert({ mes, observacoes, conferido_por: await meuId(), conferido_em: new Date().toISOString() }).select().single().then(ok);
+    }
+  },
+
   // ---------------- METAS ----------------
   metasConfig: {
     async salvarMeta({ mes, vendedorId = null, valor }) {

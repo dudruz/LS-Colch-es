@@ -33,6 +33,8 @@ export const icp = {
   zap: (w = 16) => svg('<path d="M20.5 11.6a8.5 8.5 0 0 1-12.6 7.5L3.5 20.5l1.4-4.2a8.5 8.5 0 1 1 15.6-4.7z"/>', w),
   mapa: (w = 16) => svg('<path d="M12 21s-7-6.2-7-11.5a7 7 0 0 1 14 0C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/>', w),
   check: (w = 16) => svg('<path d="M5 12.5l4.5 4.5L19 7.5"/>', w),
+  fechamento: (w) => svg('<rect x="4" y="4" width="16" height="17" rx="2"/><path d="M8 2.5v3M16 2.5v3M4 9.5h16M8.5 14.5l2.2 2.2 4.8-4.8"/>', w),
+  troca: (w = 16) => svg('<path d="M4 8h13l-3-3M20 16H7l3 3"/>', w),
   estrela: (w = 16) => svg('<path d="M12 3.5l2.6 5.3 5.9.9-4.3 4.1 1 5.8L12 16.9l-5.2 2.7 1-5.8-4.3-4.1 5.9-.9z"/>', w)
 };
 
@@ -52,6 +54,8 @@ export const ROT = {
   movimentos: { entrada: 'Entrada', saida: 'Saída', reserva: 'Reserva', liberacao: 'Liberação', ajuste: 'Ajuste' },
   selos: { mais_escolhido: 'Mais escolhido', novidade: 'Novidade', oferta: 'Oferta' },
   motivos: { preco: 'Preço / valor', prazo: 'Prazo de entrega', sem_resposta: 'Não respondeu', concorrente: 'Comprou em outro lugar', desconhecido: 'Desconhecido' },
+  trocas: { aprovada: 'Aprovada', a_caminho: 'A caminho', chegou: 'Chegou', concluida: 'Entregue / reposta', recolhida: 'Antigo recolhido', cancelada: 'Cancelada' },
+  tiposTroca: { loja: 'Produto da loja', cliente: 'Produto de cliente' },
   plataformas: { meta: 'Meta (Face/Insta)', google: 'Google Ads', outra: 'Outra' }
 };
 export const tagPlataforma = (p) => h`<span class="tag ${p === 'google' ? 'o-site' : p === 'meta' ? 'o-instagram' : 'o-outro'}">${{ meta: 'Meta', google: 'Google', outra: 'Outra' }[p] || p}</span>`;

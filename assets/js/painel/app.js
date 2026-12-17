@@ -6,12 +6,13 @@ import { h, raw, $, $$ } from '../html.js';
 import { icp, ROT, toast, iniciais, carregando } from './ui.js';
 
 const app = $('#app');
-const VERSAO = '20261207c'; // muda a cada publicação para o navegador não misturar arquivos antigos e novos
+const VERSAO = '20261217a'; // muda a cada publicação para o navegador não misturar arquivos antigos e novos
 
 // Seções do painel e quem enxerga cada uma
 const TODOS = ['admin', 'gerente', 'vendedor', 'entregador', 'leitura'];
 const SECOES = [
   { id: 'inicio', nome: 'Visão geral', grupo: 'Gestão', papeis: ['admin', 'gerente', 'vendedor', 'leitura'] },
+  { id: 'fechamento', nome: 'Fechamento do mês', papeis: ['admin', 'gerente', 'leitura'] },
   { id: 'trafego', nome: 'Tráfego e campanhas', papeis: ['admin', 'gerente', 'leitura', 'parceiro'] },
   { id: 'vendas', nome: 'Vendas', papeis: ['admin', 'gerente', 'vendedor', 'leitura'] },
   { id: 'orcamentos', nome: 'Orçamentos', papeis: ['admin', 'gerente', 'vendedor', 'leitura'] },

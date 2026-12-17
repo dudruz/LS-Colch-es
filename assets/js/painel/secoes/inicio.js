@@ -1,6 +1,7 @@
 // Visão geral: KPIs com comparação, gráfico, meta da loja, funil, origens, produtos, equipe e operação do dia
 import { painel, fmt } from '../../api.js';
 import { h } from '../../html.js';
+import { cardTrocas } from '../trocas.js';
 import { barraPeriodo, ligarPeriodo, lerPeriodo, delta, pill, tagOrigem, vazio, erroBloco, carregando, PERIODOS, ROT } from '../ui.js';
 
 const nomesMes = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
@@ -85,7 +86,7 @@ export default async function inicio(el, ctx) {
   async function carregar() {
     corpo.innerHTML = String(carregando());
     try {
-      const [d, m] = await Promise.all([painel.dashboard(per.tipo, per.de, per.ate), painel.metas().catch(() => null)]);
+      const [d, m, trocas] = await Promise.all([painel.dashboard(per.tipo, per.de, per.ate), painel.metas().catch(() => null), cardTrocas()]);
       const k = d.kpis;
       const comp = true; // todo período compara com o anterior de mesma duração
       const porHora = d.periodo.por_hora;
@@ -138,6 +139,8 @@ export default async function inicio(el, ctx) {
             ${d.alertas_estoque.length ? h`<ul class="lst">${d.alertas_estoque.map((s) => h`<li><span style="flex:1"><span class="clr">${s.produto}</span><span class="sub">${s.tamanho} · mínimo ${s.minimo}</span></span><span class="cel ${s.nivel === 'zerado' ? 'lv-zerado' : 'lv-baixo'}" style="cursor:default">${s.disponivel}</span></li>`)}</ul>` : vazio('Tudo certo: nenhum item abaixo do mínimo.')}
           </div>
         </div>
+
+        ${trocas}
 
         <div class="card"><div class="hd"><span class="rot">Últimas vendas</span><a class="lnk" href="#/vendas">Ver todas</a></div>
           ${d.ultimas_vendas.length ? h`<div class="tabela"><table class="tbl" style="margin-top:12px"><thead><tr><th>Venda</th><th>Cliente</th><th>Itens</th><th>Vendedor</th><th class="r">Total</th><th>Status</th></tr></thead><tbody>

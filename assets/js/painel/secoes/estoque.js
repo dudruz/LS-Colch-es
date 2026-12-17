@@ -2,6 +2,7 @@
 import { painel, fmt } from '../../api.js';
 import { h, raw, $, $$, debounce } from '../../html.js';
 import { icp, ROT, toast, modal, confirmar, carregando, vazio, erroBloco } from '../ui.js';
+import { abaTrocas, novaTroca } from '../trocas.js';
 
 const PASSOS = ['pedido', 'faturado', 'em_transito', 'recebido'];
 const EM_ROTA = ['pedido', 'faturado', 'em_transito'];
@@ -10,18 +11,25 @@ const dataCurta = (iso) => (iso ? iso.slice(8, 10) + '/' + iso.slice(5, 7) : '')
 
 export default async function estoque(el, ctx) {
   if (typeof ctx.pode.editar !== 'function') ctx.pode = { ...ctx.pode, ver: () => true, editar: () => !!(ctx.pode.admin || ctx.pode.vender) }; // compatível com app.js antigo em cache
-  const aba = ['comprar', 'pedidos', 'movimentos'].includes(ctx.params[0]) ? ctx.params[0] : 'matriz';
+  const aba = ['comprar', 'pedidos', 'trocas', 'movimentos'].includes(ctx.params[0]) ? ctx.params[0] : 'matriz';
   el.innerHTML = String(h`
-    <div class="cabeca"><div><h1>Estoque</h1><p>Disponível = em estoque menos o que já está reservado em vendas a entregar.</p></div>
-      ${ctx.pode.editar('estoque') ? h`<button class="btn btn-g" data-acao="pedido">${icp.mais()} Pedido à fábrica</button>` : ''}</div>
+    <div class="cabeca"><div><h1>Estoque</h1><p>Disponível = em estoque menos o que já está reservado em vendas a entregar e o que está travado em troca (*).</p></div>
+      ${ctx.pode.editar('estoque') ? h`<div style="display:flex;gap:10px;flex-wrap:wrap"><button class="btn" data-acao="troca">${icp.troca(18)} Nova troca</button><button class="btn btn-g" data-acao="pedido">${icp.mais()} Pedido à fábrica</button></div>` : ''}</div>
     <div class="seg" role="tablist">
-      ${[['matriz', 'Estoque por tamanho'], ['comprar', 'O que pedir'], ['pedidos', 'Pedidos à fábrica'], ['movimentos', 'Movimentações']].map(([k, t]) => h`<a class="sb" role="tab" href="#/estoque${k === 'matriz' ? '' : '/' + k}" aria-selected="${String(aba === k)}" style="display:inline-flex;align-items:center;text-decoration:none">${t}</a>`)}
+      ${[['matriz', 'Estoque por tamanho'], ['comprar', 'O que pedir'], ['pedidos', 'Pedidos à fábrica'], ['trocas', 'Trocas'], ['movimentos', 'Movimentações']].map(([k, t]) => h`<a class="sb" role="tab" href="#/estoque${k === 'matriz' ? '' : '/' + k}" aria-selected="${String(aba === k)}" style="display:inline-flex;align-items:center;text-decoration:none">${t}</a>`)}
     </div>
     <div data-corpo class="pilha" style="gap:22px">${carregando()}</div>`);
   const corpo = $('[data-corpo]', el);
-  el.addEventListener('click', (e) => { if (e.target.closest('[data-acao="pedido"]')) novoPedido(ctx, () => ctx.ir('#/estoque/pedidos')); });
+  el.addEventListener('click', async (e) => {
+    if (e.target.closest('[data-acao="pedido"]')) novoPedido(ctx, () => ctx.ir('#/estoque/pedidos'));
+    if (e.target.closest('[data-acao="troca"]')) {
+      if (aba === 'trocas') { $('[data-nova]', el)?.click(); return; } // a aba já recarrega a lista
+      if (await novaTroca(ctx)) ctx.ir('#/estoque/trocas');
+    }
+  });
   if (aba === 'comprar') return comprar(corpo, ctx);
   if (aba === 'pedidos') return pedidos(corpo, ctx);
+  if (aba === 'trocas') return abaTrocas(corpo, ctx);
   if (aba === 'movimentos') return movimentos(corpo);
   return matriz(corpo, ctx);
 }
@@ -52,8 +60,9 @@ async function matriz(corpo, ctx) {
 
     corpo.innerHTML = String(h`
       <div class="gk">
-        <div class="card kpi"><span class="rot">Unidades em estoque</span><span class="num">${ativas.reduce((a, l) => a + l.quantidade, 0)}</span></div>
+        <div class="card kpi"><span class="rot">Unidades em estoque</span><span class="num">${ativas.reduce((a, l) => a + l.quantidade, 0)}${ativas.some((l) => l.em_troca) ? h`<span class="alerta-txt" title="Inclui itens travados em troca">*</span>` : ''}</span></div>
         <div class="card kpi"><span class="rot">Reservadas</span><span class="num">${ativas.reduce((a, l) => a + l.reservado, 0)}</span></div>
+        <div class="card kpi"><span class="rot">Travadas em troca *</span><span class="num">${ativas.reduce((a, l) => a + (l.em_troca || 0), 0)}</span></div>
         <div class="card kpi"><span class="rot">A caminho (pedidos à fábrica)</span><span class="num">${ativas.reduce((a, l) => a + (l.a_caminho || 0), 0)}</span></div>
         <div class="card kpi"><span class="rot">Abaixo do mínimo</span><span class="num ${baixos ? 'alerta-txt' : ''}">${baixos}</span></div>
         <div class="card kpi"><span class="rot">Zerados</span><span class="num ${zerados ? 'alerta-txt' : ''}">${zerados}</span></div>
@@ -68,10 +77,10 @@ async function matriz(corpo, ctx) {
         </div>
         ${produtos.length ? h`<div class="tabela"><table class="tbl"><thead><tr><th>Produto</th>${tamanhos.map(([cod, nome]) => h`<th class="r" title="${nome}">${cod}</th>`)}<th class="r">Total</th></tr></thead><tbody>
           ${produtos.map((p) => h`<tr><td><span class="clr">${p.nome}</span><span class="sub">${[p.codigo, p.categoria].filter(Boolean).join(' · ')}</span></td>
-            ${tamanhos.map(([cod]) => { const c = p.cel[cod]; return c ? h`<td class="r"><button type="button" class="cel ${c.nao_repor ? 'lv-nr' : 'lv-' + c.nivel}" data-var="${c.variacao_id}" title="${c.quantidade} em estoque · ${c.reservado} reservado(s) · ${c.nao_repor ? 'não repor' : 'mínimo ' + c.minimo}${c.a_caminho ? ` · ${c.a_caminho} a caminho${c.proxima_previsao ? ' (previsão ' + dataCurta(c.proxima_previsao) + ')' : ''}` : ''}" ${ctx.pode.editar('estoque') ? '' : raw('tabindex="-1"')}>${c.disponivel}</button>${c.a_caminho ? h`<span class="sub" style="color:var(--azul,#2563eb);white-space:nowrap" title="A caminho">+${c.a_caminho}${c.proxima_previsao ? ' · ' + dataCurta(c.proxima_previsao) : ''}</span>` : ''}</td>` : h`<td class="r"><span class="cel lv-na">—</span></td>`; })}
-            <td class="r clr">${Object.values(p.cel).reduce((a, c) => a + c.disponivel, 0)}</td></tr>`)}
+            ${tamanhos.map(([cod]) => { const c = p.cel[cod]; return c ? h`<td class="r"><button type="button" class="cel ${c.nao_repor ? 'lv-nr' : 'lv-' + c.nivel}" data-var="${c.variacao_id}" title="${c.quantidade} em estoque · ${c.reservado} reservado(s)${c.em_troca ? ` · ${c.em_troca} travado(s) em troca` : ''} · ${c.nao_repor ? 'não repor' : 'mínimo ' + c.minimo}${c.a_caminho ? ` · ${c.a_caminho} a caminho${c.proxima_previsao ? ' (previsão ' + dataCurta(c.proxima_previsao) + ')' : ''}` : ''}" ${ctx.pode.editar('estoque') ? '' : raw('tabindex="-1"')}>${c.disponivel}${c.em_troca ? '*' : ''}</button>${c.a_caminho ? h`<span class="sub" style="color:var(--azul,#2563eb);white-space:nowrap" title="A caminho">+${c.a_caminho}${c.proxima_previsao ? ' · ' + dataCurta(c.proxima_previsao) : ''}</span>` : ''}</td>` : h`<td class="r"><span class="cel lv-na">—</span></td>`; })}
+            <td class="r clr">${Object.values(p.cel).reduce((a, c) => a + c.disponivel, 0)}${Object.values(p.cel).some((c) => c.em_troca) ? '*' : ''}</td></tr>`)}
         </tbody></table></div>` : vazio(f.alertas ? 'Nenhum item abaixo do mínimo.' : 'Nenhum produto encontrado.')}
-        <div class="legenda"><span><span class="cel lv-ok" style="cursor:default">4</span> ok</span><span><span class="cel lv-baixo" style="cursor:default">1</span> abaixo do mínimo</span><span><span class="cel lv-zerado" style="cursor:default">0</span> zerado ou negativo (vendido sem estoque)</span><span><span class="cel lv-nr" style="cursor:default">1</span> não repor (vende até acabar, fora do "O que pedir")</span><span style="color:var(--azul,#2563eb)">+2 · 28/11 = a caminho e previsão de chegada</span>${ctx.pode.editar('estoque') ? h`<span class="mut">Clique no número para ajustar.</span>` : ''}</div>
+        <div class="legenda"><span><span class="cel lv-ok" style="cursor:default">4</span> ok</span><span><span class="cel lv-baixo" style="cursor:default">1</span> abaixo do mínimo</span><span><span class="cel lv-zerado" style="cursor:default">0</span> zerado ou negativo (vendido sem estoque)</span><span><span class="cel lv-nr" style="cursor:default">1</span> não repor (vende até acabar, fora do "O que pedir")</span><span style="color:var(--azul,#2563eb)">+2 · 28/11 = a caminho e previsão de chegada</span><span><span class="cel lv-ok" style="cursor:default">1*</span> tem item travado em troca (não pode vender até o novo chegar)</span>${ctx.pode.editar('estoque') ? h`<span class="mut">Clique no número para ajustar.</span>` : ''}</div>
       </div>`);
   }
   corpo.addEventListener('click', async (e) => {
@@ -91,7 +100,8 @@ async function ajustar(l) {
     corpo: h`<div class="gk" style="grid-template-columns:repeat(3,1fr)">
         <div><span class="rot">Em estoque</span><div class="num" style="font-size:30px">${l.quantidade}</div></div>
         <div><span class="rot">Reservado</span><div class="num" style="font-size:30px">${l.reservado}</div></div>
-        <div><span class="rot">Disponível</span><div class="num" style="font-size:30px">${l.disponivel}</div></div></div>
+        <div><span class="rot">Disponível</span><div class="num" style="font-size:30px">${l.disponivel}${l.em_troca ? '*' : ''}</div></div></div>
+      ${l.em_troca ? h`<p class="alerta-txt" style="margin:0;font-size:13px">* ${l.em_troca} unidade(s) travada(s) em troca com a fábrica: contam no estoque, mas não podem ser vendidas. <a class="lnk" href="#/estoque/trocas">Ver trocas</a></p>` : ''}
       <div class="g2">
         <label class="lbl">Movimento<select class="inp" name="tipo"><option value="1">Entrada (+)</option><option value="-1">Saída / perda (−)</option></select></label>
         <label class="lbl">Quantidade<input class="inp" name="qtd" type="number" min="0" value="0"></label>

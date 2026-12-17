@@ -14,7 +14,7 @@ const DESCRICAO = {
 
 // Seções controláveis e o padrão de cada papel (espelha acesso_padrao no banco)
 const SECOES = [
-  ['inicio', 'Visão geral'], ['trafego', 'Tráfego'], ['vendas', 'Vendas'], ['orcamentos', 'Orçamentos'], ['crm', 'CRM e leads'],
+  ['inicio', 'Visão geral'], ['fechamento', 'Fechamento do mês'], ['trafego', 'Tráfego'], ['vendas', 'Vendas'], ['orcamentos', 'Orçamentos'], ['crm', 'CRM e leads'],
   ['entregas', 'Entregas'], ['estoque', 'Estoque'], ['metas', 'Metas'], ['produtos', 'Produtos'], ['site', 'Site']
 ];
 const NIVEIS = { nenhum: 'Não vê', ver: 'Vê', editar: 'Vê e edita' };

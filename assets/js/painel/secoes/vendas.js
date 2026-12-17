@@ -87,13 +87,14 @@ export async function detalheVenda(ctx, vendaId, aoMudar = () => {}) {
   const g = gaveta({ titulo: 'Venda', corpo: carregando() });
   async function render() {
     try {
-      const [v, itens] = await Promise.all([painel.vendas.obter(vendaId), painel.vendas.itens(vendaId)]);
+      const [v, itens, trocas] = await Promise.all([painel.vendas.obter(vendaId), painel.vendas.itens(vendaId), painel.trocas.listar({ vendaId }).catch(() => [])]);
+      const trocasAbertas = trocas.filter((t) => !['recolhida', 'cancelada'].includes(t.status));
       if (!v) throw new Error('Venda não encontrada.');
       $('.ttl', g.el).textContent = `Venda #${v.numero}`;
       const zap = zapCliente(v.whatsapp, `Olá, ${v.cliente.split(' ')[0]}! Aqui é da LS Colchões, sobre a sua compra #${v.numero}.`);
       const podeCancelar = ctx.pode.vender && v.status !== 'cancelada' && v.status !== 'entregue';
       g.corpo.innerHTML = String(h`
-        <div class="hd"><span>${pill(v.status)}</span><span class="mut" style="font-size:13px">${fmt.dataHora(v.data_venda)} · ${v.vendedor || 'sem vendedor'}</span></div>
+        <div class="hd"><span>${pill(v.status)}${trocasAbertas.length ? h` <span class="pill st-info" title="Troca com a fábrica em andamento">${icp.troca(12)} Troca em andamento</span>` : ''}</span><span class="mut" style="font-size:13px">${fmt.dataHora(v.data_venda)} · ${v.vendedor || 'sem vendedor'}</span></div>
         <div class="card" style="padding:18px">
           <span class="rot">Cliente</span>
           <div class="hd" style="margin-top:6px"><div><div class="clr" style="font-weight:600">${v.cliente}</div><div class="mut" style="font-size:13px">${v.whatsapp || 'sem WhatsApp'} · ${ordinal(v.compra_numero)}</div></div>
@@ -116,6 +117,8 @@ export async function detalheVenda(ctx, vendaId, aoMudar = () => {}) {
           ${!v.entrega_em && v.status !== 'entregue' ? h`<button class="btn" data-acao="agendar">Agendar ${v.entrega_tipo === 'retirada' ? 'retirada' : 'entrega'}</button>` : ''}
           ${podeCancelar ? h`<button class="btn btn-perigo" data-acao="cancelar">Cancelar venda</button>` : ''}
         </div>` : ''}
+        ${trocas.length ? h`<div><span class="rot">Trocas com a fábrica</span><ul class="lst" style="margin-top:8px">${trocas.map((t) => h`<li><span style="flex:1;min-width:0"><span class="clr">#${t.numero} · ${t.produto_variacoes?.produtos?.nome || ''} ${t.produto_variacoes?.tamanho_codigo || ''}</span><span class="sub">${t.motivo}</span></span><span class="pill ${['recolhida', 'concluida'].includes(t.status) ? 'st-ok' : t.status === 'cancelada' ? 'st-mute' : 'st-info'}">${t.status === 'concluida' ? 'Entregue ao cliente' : ROT.trocas[t.status]}</span></li>`)}</ul><a class="lnk" href="#/estoque/trocas" style="font-size:13px">Abrir trocas</a></div>` : ''}
+        ${v.status === 'entregue' && ctx.pode.editar('estoque') ? h`<button class="btn" data-acao="troca">${icp.troca(16)} Registrar troca com a fábrica</button>` : ''}
         ${v.status === 'entregue' ? h`<p class="mut" style="margin:0;font-size:13px">Venda entregue: o estoque já foi baixado. Para devolução, use o ajuste de estoque.</p>` : ''}`);
 
       g.corpo.onclick = async (e) => {
@@ -126,6 +129,9 @@ export async function detalheVenda(ctx, vendaId, aoMudar = () => {}) {
             const motivo = await pedirTexto(`Cancelar a venda #${v.numero}?`, 'Motivo do cancelamento', { botao: 'Cancelar venda', obrigatorio: true });
             if (motivo == null) return;
             await painel.vendas.cancelar(v.id, motivo); toast('Venda cancelada e reserva de estoque liberada.', 'ok');
+          } else if (a === 'troca') {
+            const { novaTroca } = await import('../trocas.js');
+            if (!(await novaTroca(ctx, { tipo: 'cliente', clienteId: v.cliente_id, clienteNome: v.cliente, vendaId: v.id }))) return;
           } else if (a === 'agendar') {
             const { agendarEntrega } = await import('./entregas.js');
             if (!(await agendarEntrega(ctx, { venda_id: v.id, cliente_id: v.cliente_id, tipo: v.entrega_tipo === 'retirada' ? 'retirada' : 'entrega' }))) return;
