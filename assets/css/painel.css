@@ -217,3 +217,19 @@ dialog form { padding: 24px; display: flex; flex-direction: column; gap: 16px; }
 
 /* linha destacada ao pular para as permissões de uma pessoa */
 tr.destaque td { background: rgba(201, 166, 90, .16); transition: background .3s; }
+
+/* Fechamento do mês: impressão / PDF em fundo branco, sem menu nem botões */
+.so-imprimir { display: none; }
+@media print {
+  @page { margin: 14mm; }
+  .menu, .barra, .nao-imprimir, .toast, dialog { display: none !important; }
+  .so-imprimir { display: block; }
+  html, body, .app, .principal, .conteudo { background: #fff !important; }
+  .conteudo { padding: 0 !important; }
+  .conteudo * { color: #111 !important; background: transparent !important; box-shadow: none !important; text-shadow: none !important; }
+  .conteudo .card { border: 1px solid #ccc !important; break-inside: avoid; }
+  .conteudo .bar { background: #eee !important; }
+  .conteudo .bar i { background: #555 !important; }
+  .conteudo .pill { border: 1px solid #999 !important; }
+  .conteudo section { break-inside: auto; }
+}
