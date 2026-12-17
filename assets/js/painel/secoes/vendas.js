@@ -109,6 +109,7 @@ export async function detalheVenda(ctx, vendaId, aoMudar = () => {}) {
             ${v.desconto > 0 ? h`<div class="hd"><span>Desconto</span><span class="tn alerta-txt">− ${fmt.reaisCentavos(v.desconto)}</span></div>` : ''}
             <div class="hd"><span class="clr" style="font-weight:600">Total</span><span class="num" style="font-size:28px">${fmt.reaisCentavos(v.total)}</span></div>
             <div class="hd"><span>Pagamento</span><span class="clr">${ROT.formas[v.forma_pagamento] || '—'}${v.parcelas > 1 ? ` em ${v.parcelas}x` : ''}</span></div>
+            ${v.forma_pagamento === 'credito_split' ? h`<div class="hd mut" style="font-size:13px"><span>Na conta (40%) · saldo Split (60%)</span><span>${fmt.reaisCentavos(v.total * 0.4)} · ${fmt.reaisCentavos(v.total * 0.6)}${v.status === 'aguardando_pagamento' ? ' quando pagar' : ''}</span></div>` : ''}
             <div class="hd"><span>${v.entrega_tipo === 'retirada' ? 'Retirada' : 'Entrega'}</span><span class="clr">${v.entrega_em ? fmt.dataHora(v.entrega_em) : 'não agendada'}</span></div>
           </div>
         </div>
@@ -130,7 +131,7 @@ export async function detalheVenda(ctx, vendaId, aoMudar = () => {}) {
             if (motivo == null) return;
             await painel.vendas.cancelar(v.id, motivo); toast('Venda cancelada e reserva de estoque liberada.', 'ok');
           } else if (a === 'troca') {
-            const { novaTroca } = await import('../trocas.js?v=20261217d');
+            const { novaTroca } = await import('../trocas.js?v=20261217e');
             if (!(await novaTroca(ctx, { tipo: 'cliente', clienteId: v.cliente_id, clienteNome: v.cliente, vendaId: v.id }))) return;
           } else if (a === 'agendar') {
             const { agendarEntrega } = await import('./entregas.js');
@@ -313,6 +314,7 @@ export async function novaVenda(ctx, aoSalvar = () => {}, pre = {}) {
       if (itens.some((i) => i.quantidade < 1)) throw new Error('Confira as quantidades.');
       const { subtotal, desconto } = totais();
       if (desconto > subtotal) throw new Error('O desconto é maior que o valor da venda.');
+      if (form.forma.value === 'credito_split' && Number(form.parcelas.value) > 12) throw new Error('No crédito na Split o máximo é 12x.');
       const tipo = form.entrega_tipo.value;
       const payload = {
         cliente_id: cliente?.id || null,

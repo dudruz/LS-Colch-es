@@ -413,14 +413,18 @@ export const painel = {
     pedidos: () => supabase.from('pedidos_fabrica')
       .select('*, pedido_fabrica_itens(id, variacao_id, quantidade, custo_unitario, produto_variacoes(sku, tamanho_codigo, produtos(nome)))')
       .order('feito_em', { ascending: false }).limit(60).then(ok),
-    async criarPedido({ codigo, previsao = null, observacao = null, itens }) {
+    async criarPedido({ codigo, previsao = null, observacao = null, itens, splitUsado = 0 }) {
       if (!itens?.length) throw new ErroApi('Inclua pelo menos um item no pedido.');
       const pedido = await supabase.from('pedidos_fabrica')
         .insert({ codigo, previsao, observacao, criado_por: await meuId() }).select().single().then(ok);
       await supabase.from('pedido_fabrica_itens')
         .insert(itens.map((i) => ({ pedido_id: pedido.id, variacao_id: i.variacaoId, quantidade: i.quantidade, custo_unitario: i.custo ?? null }))).then(ok);
+      // o saldo da Split sai depois dos itens, para o pedido já existir se faltar saldo
+      if (splitUsado > 0) pedido.split_aviso = await supabase.from('pedidos_fabrica').update({ split_usado: splitUsado }).eq('id', pedido.id).then(ok).then(() => null).catch((e) => e.message);
       return pedido;
     },
+    /** Quanto do saldo da Split paga este pedido (0 = não usa). O banco confere o saldo. */
+    usarSplit: (id, valor) => supabase.from('pedidos_fabrica').update({ split_usado: Number(valor) || 0 }).eq('id', id).then(ok),
     /** Custo pago por peça neste pedido. O banco atualiza o custo atual do produto se for o pedido mais recente. */
     async custosPedido(itens) {
       for (const i of itens) {
@@ -433,6 +437,19 @@ export const painel = {
     statusPedido: (id, status) => supabase.from('pedidos_fabrica').update({ status }).eq('id', id).then(ok),
     previsaoPedido: (id, previsao) => supabase.from('pedidos_fabrica').update({ previsao: previsao || null }).eq('id', id).then(ok),
     receberPedido: (id) => supabase.rpc('receber_pedido_fabrica', { p_pedido: id }).then(ok)
+  },
+
+  // ---------------- SPLIT (maquininha Ortobom) ----------------
+  // Venda no crédito da Split: 40% cai na conta e 60% vira saldo para pagar pedidos à Ortobom. Só admin.
+  split: {
+    PARTE: 0.6,
+    extrato: (limite = 200) => supabase.from('v_split_extrato').select('*')
+      .order('criado_em', { ascending: false }).order('id', { ascending: false }).limit(limite).then(ok),
+    async saldo() {
+      const rs = await supabase.from('split_movimentos').select('valor').then(ok);
+      return Math.round(rs.reduce((a, r) => a + Number(r.valor), 0) * 100) / 100;
+    },
+    ajustar: (valor, motivo) => supabase.from('split_movimentos').insert({ tipo: 'ajuste', valor, motivo }).then(ok)
   },
 
   // ---------------- TROCAS (Ortobom) ----------------
