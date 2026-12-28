@@ -67,6 +67,7 @@ Ou rode só o `supabase/instalar_tudo.sql`, que junta tudo isso (menos os dados 
    ```
 3. Em **Authentication → Providers → Email**, desligue "Allow new users to sign up". Assim ninguém cria conta sozinho.
 4. Daqui em diante, para pôr alguém novo: convide em **Authentication → Users**, e a pessoa aparece no painel em **Equipe e acessos** como inativa. Lá você escolhe o papel e ativa.
+5. Para trocar senhas pelo painel (**Equipe e acessos → Trocar senha**), publique a Edge Function: `supabase functions deploy trocar-senha`. A própria senha pede a atual; a de outra pessoa só administrador ou gerente troca, e a de um administrador só outro administrador.
 
 | Papel | Pode |
 |---|---|
@@ -152,7 +153,7 @@ Também atualiza o bloco `<!--seo-->` do `<head>` das páginas fixas (canonical,
 | **Metas e comissões** | Meta da loja e de cada vendedor com o ritmo esperado do dia, projeção, comissão hoje e prevista, histórico de 6 meses, regras de comissão e pagamento do mês anterior. Vendedor vê só os próprios números. |
 | **Produtos** | Publicar/ocultar no site, destaque da home, editor com preços por tamanho, preço de campanha, SKU, estoque mínimo, fotos (capa e ordem), ficha técnica e camadas. |
 | **Gestão do site** | Banners do topo (foto ou vídeo, botão, período de exibição, ordem), campanha com faixa e contagem regressiva, depoimentos e dados da loja (WhatsApp, endereço, horários, distribuição dos leads). |
-| **Equipe e acessos** | Ativar/bloquear contas, papel e % de comissão individual. |
+| **Equipe e acessos** | Ativar/bloquear contas, trocar senhas, papel e % de comissão individual. |
 
 ## Como o tráfego pago é medido
 

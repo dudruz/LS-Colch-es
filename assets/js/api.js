@@ -16,7 +16,9 @@ const MENSAGENS = {
   '23505': 'Já existe um cadastro com esses dados.',
   '23503': 'Este registro está ligado a outro e não pode ser apagado.',
   'PGRST301': 'Sua sessão expirou. Entre de novo.',
-  'invalid_credentials': 'E-mail ou senha incorretos.'
+  'invalid_credentials': 'E-mail ou senha incorretos.',
+  'same_password': 'A nova senha precisa ser diferente da atual.',
+  'weak_password': 'Senha fraca ou muito comum. Escolha outra.'
 };
 
 export class ErroApi extends Error {
@@ -185,6 +187,15 @@ export const auth = {
   aoMudar: (cb) => supabase.auth.onAuthStateChange((_evento, sessao) => cb(sessao)),
   recuperarSenha: (email, voltarPara) => supabase.auth.resetPasswordForEmail(email, { redirectTo: voltarPara }).then(ok),
   novaSenha: (senha) => supabase.auth.updateUser({ password: senha }).then(ok),
+  /** Troca a própria senha, conferindo a atual antes */
+  async trocarMinhaSenha(atual, nova) {
+    const s = await auth.sessao();
+    if (!s) throw new ErroApi(MENSAGENS.PGRST301, 'PGRST301');
+    const r = await supabase.auth.signInWithPassword({ email: s.user.email, password: atual });
+    if (r.error && /invalid login credentials/i.test(r.error.message || '')) throw new ErroApi('A senha atual está incorreta.', 'invalid_credentials', r.error);
+    ok(r);
+    return auth.novaSenha(nova);
+  },
   /** Perfil do usuário logado. null = sem login ou ainda não ativado pelo gerente */
   async perfil() {
     const s = await auth.sessao();
@@ -230,6 +241,13 @@ export const painel = {
   acessos: () => supabase.rpc('meus_acessos').then(ok),
   /** Gerente/admin: papel, ativo, nome e % de comissão de alguém da equipe */
   salvarPerfil: (id, campos) => supabase.from('perfis').update(campos).eq('id', id).select().single().then(ok),
+  /** Gerente/admin: define a senha de outra pessoa (Edge Function trocar-senha) */
+  async trocarSenha(id, senha) {
+    const { data, error } = await supabase.functions.invoke('trocar-senha', { body: { id, senha } });
+    if (!error) return data;
+    const corpo = await error.context?.json?.().catch(() => null);
+    throw new ErroApi(corpo?.erro || 'Não foi possível trocar a senha. Verifique a internet e tente de novo.', error.context?.status, error);
+  },
 
   /** Números do menu: leads novos, entregas de hoje e alertas de estoque */
   async contadores() {

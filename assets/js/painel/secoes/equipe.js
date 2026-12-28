@@ -1,7 +1,7 @@
 // Equipe e acessos: ativar contas, definir papel, % de comissão e o que cada pessoa vê em cada seção
-import { painel } from '../../api.js';
+import { auth, painel } from '../../api.js';
 import { h, raw, $ } from '../../html.js';
-import { ROT, opcoes, toast, carregando, vazio, erroBloco, iniciais } from '../ui.js';
+import { ROT, opcoes, toast, modal, carregando, vazio, erroBloco, iniciais } from '../ui.js';
 
 const DESCRICAO = {
   admin: 'Tudo, inclusive equipe, produtos, site, estoque e comissões.',
@@ -54,7 +54,8 @@ export default async function equipe(el, ctx) {
       ${pessoas.map((p) => { const eu = p.id === ctx.perfil.id; return h`<tr data-id="${p.id}">
         <td><span style="display:flex;gap:12px;align-items:center"><span class="avatar ${p.ativo ? '' : 'az'}">${iniciais(p.nome || p.email)}</span><span>
           <input class="inp" data-campo="nome" value="${p.nome || ''}" placeholder="Nome" style="height:36px;width:200px" aria-label="Nome">
-          <span class="sub">${p.email || ''}${eu ? ' · você' : ''}</span></span></span></td>
+          <span class="sub">${p.email || ''}${eu ? ' · você' : ''}</span>
+          ${eu || p.papel !== 'admin' || ctx.perfil.papel === 'admin' ? h`<button type="button" class="lnk" data-senha style="font-size:12px">Trocar senha</button>` : ''}</span></span></td>
         <td><select class="inp" data-campo="papel" style="height:36px;width:auto" ${eu ? raw('disabled title="Você não pode mudar o próprio papel"') : ''}>${opcoes(ROT.papeis, p.papel)}</select></td>
         <td class="r"><input class="inp" data-campo="comissao_percentual" type="number" step="0.1" min="0" max="100" value="${p.comissao_percentual ?? ''}" placeholder="padrão" style="height:36px;width:100px" ${['admin', 'gerente', 'vendedor'].includes(p.papel) ? '' : raw('disabled')}></td>
         <td><button type="button" class="sw" role="switch" data-ativo aria-checked="${String(p.ativo)}" ${eu ? raw('disabled') : ''}><span>${p.ativo ? 'Ativo' : 'Inativo'}</span><span class="trk"></span></button></td>
@@ -88,12 +89,45 @@ export default async function equipe(el, ctx) {
     salvar(id, { permissoes: Object.keys(perm).length ? perm : null }, 'Permissão atualizada. Vale no próximo acesso da pessoa.');
   });
 
+  async function trocarSenha(p) {
+    const eu = p.id === ctx.perfil.id;
+    const nome = p.nome || p.email;
+    const ok = await modal({
+      titulo: eu ? 'Trocar minha senha' : `Trocar senha de ${nome}`,
+      confirmar: 'Trocar senha', largura: 440,
+      corpo: h`
+        <input type="text" name="usuario" value="${p.email || ''}" autocomplete="username" hidden>
+        ${eu ? h`<label class="lbl">Senha atual<input class="inp" name="atual" type="password" autocomplete="current-password"></label>`
+          : h`<p class="mut" style="margin:0;font-size:13px">A senha antiga para de funcionar. Passe a nova para ${nome} por um canal seguro.</p>`}
+        <label class="lbl">Nova senha (mínimo 8 caracteres)<input class="inp" name="s1" type="password" autocomplete="new-password"></label>
+        <label class="lbl">Repita a nova senha<input class="inp" name="s2" type="password" autocomplete="new-password"></label>
+        <label style="display:flex;gap:8px;align-items:center;font-size:13px"><input type="checkbox" data-mostrar> Mostrar senha</label>`,
+      aoAbrir: (form) => {
+        $('[data-mostrar]', form).addEventListener('change', (e) => {
+          ['atual', 's1', 's2'].forEach((n) => { if (form.elements[n]) form.elements[n].type = e.target.checked ? 'text' : 'password'; });
+        });
+        form.elements[eu ? 'atual' : 's1'].focus();
+      },
+      aoConfirmar: async (f) => {
+        const atual = f.get('atual'), s1 = f.get('s1');
+        if (eu && !atual) throw new Error('Digite a senha atual.');
+        if (s1.length < 8) throw new Error('A senha precisa ter pelo menos 8 caracteres.');
+        if (s1 !== f.get('s2')) throw new Error('As duas senhas não são iguais.');
+        if (eu) await auth.trocarMinhaSenha(atual, s1); else await painel.trocarSenha(p.id, s1);
+        return true;
+      }
+    });
+    if (ok) toast(eu ? 'Sua senha foi trocada.' : `Senha de ${nome} trocada.`, 'ok');
+  }
+
   async function salvar(id, campos, msg = 'Salvo.') {
     try { const r = await painel.salvarPerfil(id, campos); Object.assign(pessoas.find((p) => p.id === id), r); render(); toast(msg, 'ok'); } catch (err) { toast(err.message, 'erro'); render(); }
   }
   lista.addEventListener('click', (e) => {
     const vp = e.target.closest('[data-ver-perm]');
     if (vp) { const linha = blocoPerm.querySelector(`[data-perm="${vp.dataset.verPerm}"]`); (linha || blocoPerm).scrollIntoView({ behavior: 'smooth', block: 'center' }); linha?.classList.add('destaque'); setTimeout(() => linha?.classList.remove('destaque'), 1600); return; }
+    const ts = e.target.closest('[data-senha]');
+    if (ts) { trocarSenha(pessoas.find((p) => p.id === ts.closest('[data-id]').dataset.id)); return; }
     const s = e.target.closest('[data-ativo]');
     if (!s || s.disabled) return;
     const id = s.closest('[data-id]').dataset.id;

@@ -1,0 +1,5 @@
+project_id = "llvmvdosautpzlmeggcr"
+
+# A própria função confere a sessão e o papel de quem chama.
+[functions.trocar-senha]
+verify_jwt = false
