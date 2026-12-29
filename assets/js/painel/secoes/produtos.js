@@ -125,7 +125,7 @@ async function editor(el, ctx, id) {
           ${base.tamanhos.map((t) => { const v = varPor[t.codigo]; return h`<tr data-tam="${t.codigo}">
             <td><input type="checkbox" data-c="ativo" ${v?.ativo ? raw('checked') : ''} ${dis} aria-label="Vender ${t.nome}"></td>
             <td><span class="clr">${t.nome}</span><span class="sub">${t.largura_cm ? `${t.largura_cm} × ${t.comprimento_cm}` : ''}</span></td>
-            <td><input class="inp" data-c="preco" type="number" step="0.01" min="0" value="${v?.preco ?? ''}" style="width:120px;height:38px" ${dis}></td>
+            <td><input class="inp" data-c="preco" type="number" step="0.01" min="0" value="${v?.preco ?? ''}" style="width:120px;height:38px" ${dis}><div data-hist="${v?.id || ''}"></div></td>
             <td><input class="inp" data-c="preco_campanha" type="number" step="0.01" min="0" value="${v?.preco_campanha ?? ''}" style="width:120px;height:38px" ${dis}></td>
             <td><input class="inp" data-c="sku" value="${v?.sku || ''}" style="width:130px;height:38px" ${dis}></td>
             <td class="r"><input class="inp" data-c="estoque_minimo" type="number" min="0" value="${v?.estoque_minimo ?? 1}" style="width:70px;height:38px" ${dis}></td>
@@ -176,7 +176,22 @@ async function editor(el, ctx, id) {
       </figure>`)}</div>` : vazio('Nenhuma foto ainda. Produtos com foto vendem muito mais.'));
   }
   renderMidias();
-  if (id) renderCustos();
+  if (id) { renderCustos(); renderPrecos(); }
+
+  // Embaixo de cada preço: o valor anterior e a data; tocar abre as mudanças mais antigas
+  async function renderPrecos() {
+    let hs;
+    try { hs = await painel.produtos.precos(p.produto_variacoes.map((v) => v.id)); } catch { return; } // é só apoio: sem ele o editor segue igual
+    p.produto_variacoes.forEach((v) => {
+      const alvo = $(`[data-hist="${v.id}"]`, form), meus = hs.filter((x) => x.variacao_id === v.id);
+      if (!alvo || !meus.length) return;
+      const [ult, ...resto] = meus;
+      const linha = (x) => h`antes ${fmt.reaisCentavos(x.preco_anterior)} · ${fmt.data(x.alterado_em)}`;
+      alvo.innerHTML = String(resto.length
+        ? h`<details class="sub" style="margin-top:4px"><summary style="cursor:pointer">${linha(ult)}</summary>${resto.map((x) => h`<div>${linha(x)}</div>`)}</details>`
+        : h`<span class="sub" style="margin-top:4px">${linha(ult)}</span>`);
+    });
+  }
 
   // Custo atual por tamanho (o do pedido à fábrica mais recente) e quanto pagamos em cada pedido
   async function renderCustos() {

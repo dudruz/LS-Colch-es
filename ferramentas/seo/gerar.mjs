@@ -22,6 +22,7 @@ import { createHash } from 'node:crypto';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { SITE, LOJA, AREA_ATENDIMENTO, CIDADES, GUIAS, TAMANHOS_SEO } from './conteudo.mjs';
+import { MOSTRAR_PRECO, TEXTO_PRECO } from '../../assets/js/site/preco.js';
 
 const RAIZ = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const MANIFESTO = path.join(RAIZ, 'ferramentas/seo/gerado.json');
@@ -181,7 +182,7 @@ function cardEstatico(p) {
       <div class="card-corpo">
         <div><h3><a href="${url}">${esc(p.nome)}</a></h3>${p.altura_cm ? `<p class="meta">Altura ${cm(p.altura_cm)} cm</p>` : ''}</div>
         ${p.firmeza ? `<div class="firmeza"><span>Firmeza</span><strong>${FIRMEZA[p.firmeza]}</strong></div>` : ''}
-        <div class="preco"><small>a partir de</small><strong>${reais(p.preco_a_partir)}</strong><span class="parcela">ou <strong>${PARCELAS}x de ${reais(p.preco_a_partir / PARCELAS)}</strong> sem juros</span></div>
+        <div class="preco">${MOSTRAR_PRECO ? `<small>a partir de</small><strong>${reais(p.preco_a_partir)}</strong><span class="parcela">ou <strong>${PARCELAS}x de ${reais(p.preco_a_partir / PARCELAS)}</strong> sem juros</span>` : `<strong class="consulte">${TEXTO_PRECO}</strong><span class="parcela">em até <strong>${PARCELAS}x sem juros</strong></span>`}</div>
         <div class="card-acoes"><a class="btn btn-contorno" href="${url}">Ver detalhes</a></div>
       </div>
     </article>`;
@@ -196,7 +197,7 @@ function paginaProduto(p, cat) {
   const max = Math.max(...precos);
   const tamanhos = vars.map((v) => v.tamanho).join(', ');
   const titulo = `${nomeSeo(p)}${p.categoria_slug === 'colchoes' ? ' Ortobom' : ''}${vars.length > 1 && vars.length <= 4 ? ` · ${tamanhos.replace(/, ([^,]*)$/, ' e $1')}` : ''} · LS Colchões Lagoa Santa`;
-  const descricao = corta(`${p.descricao_curta || p.nome}. Em Lagoa Santa/MG, a partir de ${reais(min)} em até ${PARCELAS}x sem juros.`, 158);
+  const descricao = corta(`${p.descricao_curta || p.nome}. Em Lagoa Santa/MG, ${MOSTRAR_PRECO ? `a partir de ${reais(min)} ` : ''}em até ${PARCELAS}x sem juros.`, 158);
   const trilhaItens = [['Início', '/'], [cat.nome, `/${cat.slug}/`], [p.nome, caminho]];
   const marca = (p.ficha || []).find((f) => /marca/i.test(f.campo))?.valor || 'Ortobom';
   const schema = {
@@ -204,7 +205,7 @@ function paginaProduto(p, cat) {
     name: nomeSeo(p), description: p.descricao_curta || p.descricao || p.nome, sku: p.codigo || undefined,
     category: p.categoria, brand: { '@type': 'Brand', name: marca }, url: SITE + caminho,
     image: fotos.length ? fotos : undefined,
-    offers: {
+    offers: !MOSTRAR_PRECO ? undefined : {
       '@type': 'AggregateOffer', priceCurrency: 'BRL', lowPrice: min.toFixed(2), highPrice: max.toFixed(2), offerCount: vars.length,
       availability: vars.some((v) => v.pronta_entrega) ? 'https://schema.org/InStock' : 'https://schema.org/BackOrder',
       seller: { '@id': `${SITE}/#loja` }
@@ -225,9 +226,10 @@ function paginaProduto(p, cat) {
             ${p.descricao_curta ? `<p class="texto">${esc(p.descricao_curta)}</p>` : ''}
           </div>
           <div class="caixa-preco">
-            <dl class="ficha">${vars.map((v) => `<dt>${esc(v.tamanho)}${v.largura_cm ? ` · ${v.largura_cm} × ${v.comprimento_cm} cm` : ''}</dt><dd>${reais(v.preco)}</dd>`).join('')}</dl>
+            <dl class="ficha">${vars.map((v) => `<dt>${esc(v.tamanho)}${v.largura_cm ? ` · ${v.largura_cm} × ${v.comprimento_cm} cm` : ''}</dt><dd>${MOSTRAR_PRECO ? reais(v.preco) : ''}</dd>`).join('')}</dl>
+            ${MOSTRAR_PRECO ? '' : `<strong class="serif" style="font-size:26px;color:var(--navy)">${TEXTO_PRECO}</strong>`}
             <span class="parcela">Em até <strong>${PARCELAS}x sem juros</strong> no cartão.</span>
-            <a class="btn btn-navy btn-g btn-bloco" ${linkZapAttr(msg)}>Comprar pelo WhatsApp</a>
+            <a class="btn btn-navy btn-g btn-bloco" ${linkZapAttr(msg)}>${MOSTRAR_PRECO ? 'Comprar pelo WhatsApp' : 'Consultar valor no WhatsApp'}</a>
             <a class="btn btn-contorno btn-bloco" href="/loja.html">Experimentar na loja</a>
           </div>
         </div>
@@ -283,7 +285,7 @@ function paginaCategoria(cat, itens) {
     </div>
   </section>`;
   return pagina({
-    caminho, titulo: `${intro.h1} · a partir de ${reais(min)} · LS Colchões`,
+    caminho, titulo: `${intro.h1}${MOSTRAR_PRECO ? ` · a partir de ${reais(min)}` : ''} · LS Colchões`,
     descricao: corta(intro.texto, 158), corpo, ativa: 'colchoes',
     schemas: [schemaTrilha(trilhaItens), {
       '@context': 'https://schema.org', '@type': 'ItemList', name: intro.h1,
@@ -369,9 +371,9 @@ function paginaTamanho(t, produtos, medida) {
     .filter((x) => x.v);
   const colchoes = comTam.filter((x) => x.p.categoria_slug === 'colchoes');
   const bases = comTam.filter((x) => x.p.categoria_slug !== 'colchoes');
-  const min = colchoes.length ? Math.min(...colchoes.map((x) => Number(x.v.preco))) : null;
+  const min = MOSTRAR_PRECO && colchoes.length ? Math.min(...colchoes.map((x) => Number(x.v.preco))) : null;
   const med = medida ? `${medida.largura_cm} × ${medida.comprimento_cm} cm` : '';
-  const linha = ({ p, v }) => `<dt><a href="${urlProduto(p)}">${esc(nomeSeo(p))}</a>${p.tipo ? ` · ${esc(p.tipo)}` : ''}</dt><dd>${reais(v.preco)}</dd>`;
+  const linha = ({ p, v }) => `<dt><a href="${urlProduto(p)}">${esc(nomeSeo(p))}</a>${p.tipo ? ` · ${esc(p.tipo)}` : ''}</dt><dd>${MOSTRAR_PRECO ? reais(v.preco) : 'Consulte o valor'}</dd>`;
   const faq = [
     ...t.faq,
     ['Onde fica o showroom?', `Na ${LOJA.rua}, bairro ${LOJA.bairro}, em Lagoa Santa. Seg a sex, 9h às 19h, e sábado, 8h30 às 13h.`],
@@ -396,7 +398,7 @@ function paginaTamanho(t, produtos, medida) {
         </div>
         <div class="cartao-navy">
           <h2 style="position:relative;margin:0;font-family:var(--serif);font-weight:500;font-size:30px;color:#fff">Colchão ${esc(t.nome.toLowerCase())}${med ? ` · ${med}` : ''}</h2>
-          ${min ? `<p style="position:relative;margin:16px 0 0">A partir de <strong>${reais(min)}</strong>, ou ${PARCELAS}x de ${reais(min / PARCELAS)} sem juros no cartão.</p>` : '<p style="position:relative;margin:16px 0 0">Peça os modelos e preços no WhatsApp: o consultor manda fotos, vídeos e o orçamento.</p>'}
+          ${min ? `<p style="position:relative;margin:16px 0 0">A partir de <strong>${reais(min)}</strong>, ou ${PARCELAS}x de ${reais(min / PARCELAS)} sem juros no cartão.</p>` : '<p style="position:relative;margin:16px 0 0">Peça os modelos no WhatsApp: o consultor manda fotos, vídeos e o valor para a sua região.</p>'}
           <p style="position:relative;margin:12px 0 0">Para testar deitado, venha ao showroom em Lagoa Santa. Entregamos em Lagoa Santa e região.</p>
         </div>
       </div>
@@ -404,7 +406,7 @@ function paginaTamanho(t, produtos, medida) {
   </section>
   ${comTam.length ? `<section class="sec sec-branca" style="padding:80px 0">
     <div class="wrap duas-col" style="align-items:flex-start">
-      ${colchoes.length ? `<div style="flex:1 1 420px"><p class="eyebrow">Preços do tamanho ${esc(t.nome.toLowerCase())}</p><h2 class="titulo" style="font-size:32px">Colchões ${esc(t.nome.toLowerCase())}</h2><dl class="ficha" style="margin-top:20px">${colchoes.map(linha).join('')}</dl></div>` : ''}
+      ${colchoes.length ? `<div style="flex:1 1 420px"><p class="eyebrow">${MOSTRAR_PRECO ? 'Preços do tamanho' : 'Modelos no tamanho'} ${esc(t.nome.toLowerCase())}</p><h2 class="titulo" style="font-size:32px">Colchões ${esc(t.nome.toLowerCase())}</h2><dl class="ficha" style="margin-top:20px">${colchoes.map(linha).join('')}</dl></div>` : ''}
       ${bases.length ? `<div style="flex:1 1 420px"><p class="eyebrow">Para montar o conjunto</p><h2 class="titulo" style="font-size:32px">Bases ${esc(t.nome.toLowerCase())}</h2><dl class="ficha" style="margin-top:20px">${bases.map(linha).join('')}</dl></div>` : ''}
     </div>
     <div class="wrap"><p class="texto" style="max-width:none;margin-top:32px">Outros modelos ${esc(t.nome.toLowerCase())} ficam no showroom e no <a href="/catalogo.html?tamanho=${esc(t.codigo)}">catálogo</a>.</p></div>

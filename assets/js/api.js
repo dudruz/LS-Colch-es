@@ -612,6 +612,9 @@ export const painel = {
       ]);
       return { atuais: Object.fromEntries(atuais.map((a) => [a.variacao_id, a])), historico };
     },
+    /** Mudanças do preço de venda (gravadas sozinhas pelo banco), da mais nova para a mais antiga */
+    precos: (variacaoIds) => (!variacaoIds?.length ? Promise.resolve([]) : supabase.from('preco_historico')
+      .select('variacao_id, preco_anterior, preco_novo, alterado_em').in('variacao_id', variacaoIds).order('alterado_em', { ascending: false }).then(ok)),
     alternarSite: (id, visivel) => supabase.from('produtos').update({ visivel_site: visivel }).eq('id', id).then(ok),
     async enviarMidia(produtoId, arquivo, { capa = false, legenda = null, ordem = 0 } = {}) {
       const ext = (arquivo.name.split('.').pop() || 'jpg').toLowerCase().replace(/[^a-z0-9]/g, '');

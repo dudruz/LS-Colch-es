@@ -4,6 +4,7 @@
 import { site, urlMidia, fmt } from '../api.js';
 import { LOGO_ORTOBOM, META_PIXEL_ID, GA4_ID } from '../config.js';
 import { h, raw, ic, $, $$, selo } from '../html.js';
+import { MOSTRAR_PRECO, TEXTO_PRECO } from './preco.js';
 
 export { h, raw, ic, $, $$, selo, fmt, urlMidia, site };
 
@@ -216,7 +217,7 @@ export function barrasFirmeza(n) {
 export const urlProduto = (p) => (p.categoria_slug ? `/${p.categoria_slug}/${p.slug}/` : `produto.html?p=${encodeURIComponent(p.slug)}`);
 export function cardProduto(p, classe = '') {
   const url = urlProduto(p);
-  const msg = `Olá! Vi o ${p.nome} no site e quero saber mais.`;
+  const msg = MOSTRAR_PRECO ? `Olá! Vi o ${p.nome} no site e quero saber mais.` : `Olá! Vi o ${p.nome} no site e quero saber o valor para a minha região.`;
   return h`
   <article class="card-prod ${classe}" data-vis>
     <a class="img" href="${url}" tabindex="-1" aria-hidden="true">
@@ -227,10 +228,12 @@ export function cardProduto(p, classe = '') {
     <div class="card-corpo">
       <div>${ortobom()}<h3><a href="${url}">${p.nome}</a></h3>${p.altura_cm ? h`<p class="meta">Altura ${String(p.altura_cm).replace('.', ',')} cm</p>` : ''}</div>
       ${p.firmeza ? h`<div class="firmeza"><span>Firmeza</span>${barrasFirmeza(p.firmeza)}<strong>${nomeFirmeza(p.firmeza)}</strong></div>` : ''}
-      <div class="preco">
+      <div class="preco">${MOSTRAR_PRECO ? h`
         <small>a partir de</small>
         <strong>${fmt.reais(p.preco_a_partir)}${p.na_campanha && p.preco_normal_a_partir > p.preco_a_partir ? h`<s>${fmt.reais(p.preco_normal_a_partir)}</s>` : ''}</strong>
-        ${textoParcela(p.preco_a_partir)}
+        ${textoParcela(p.preco_a_partir)}` : h`
+        <strong class="consulte">${TEXTO_PRECO}</strong>
+        <span class="parcela">em até <strong>${parcelas()}x sem juros</strong></span>`}
       </div>
       <div class="card-acoes">
         <a class="btn btn-contorno" href="${url}">Ver detalhes</a>

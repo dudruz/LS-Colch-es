@@ -1,5 +1,6 @@
 // Site · Catálogo com filtros (estado guardado na URL para poder compartilhar)
 import { iniciarPagina, h, raw, $, $$, site, cardProduto, revelar } from './comum.js';
+import { MOSTRAR_PRECO } from './preco.js';
 
 const USO = {
   S: 'Uma pessoa, quartos menores e quarto de criança.',
@@ -10,6 +11,12 @@ const POR_PAGINA = 12;
 let offset = 0;
 let total = 0;
 
+// sem preço no site, some a faixa de preço e a ordenação por preço
+if (!MOSTRAR_PRECO) {
+  $('input[name="preco"]')?.closest('fieldset')?.remove();
+  $$('#ordem option[value$="_preco"]').forEach((o) => o.remove());
+}
+
 function lerUrl() {
   const p = new URLSearchParams(location.search);
   return {
@@ -17,7 +24,7 @@ function lerUrl() {
     tamanhos: p.getAll('tamanho'),
     firmeza: p.getAll('firmeza'),
     tipos: p.getAll('tipo'),
-    preco: p.get('preco') || '',
+    preco: (MOSTRAR_PRECO && p.get('preco')) || '',
     ordem: p.get('ordem') || 'mais_escolhidos'
   };
 }

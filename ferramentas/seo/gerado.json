@@ -1,60 +1,60 @@
 {
   "paginas": {
     "/colchoes/exclusive-sleep/": {
-      "hash": "c427d944eb8e",
-      "lastmod": "2026-12-02"
+      "hash": "4ef9dca795ad",
+      "lastmod": "2026-12-29"
     },
     "/colchoes/": {
-      "hash": "cf13cda90511",
-      "lastmod": "2026-12-15"
+      "hash": "1a3448236cb2",
+      "lastmod": "2026-12-29"
     },
     "/box-bau/base-box-bau-physical-camurca-bege/": {
-      "hash": "ff96ad5f609a",
-      "lastmod": "2026-12-02"
+      "hash": "e0c396899c47",
+      "lastmod": "2026-12-29"
     },
     "/box-bau/": {
-      "hash": "1497865a0731",
-      "lastmod": "2026-12-15"
+      "hash": "4898f2cbede5",
+      "lastmod": "2026-12-29"
     },
     "/colchoes-em-vespasiano/": {
-      "hash": "4317ff769533",
-      "lastmod": "2026-12-15"
+      "hash": "f7d5c66d25f9",
+      "lastmod": "2026-12-29"
     },
     "/colchoes-em-confins/": {
-      "hash": "62aba4eaa890",
-      "lastmod": "2026-12-15"
+      "hash": "1428c33c5383",
+      "lastmod": "2026-12-29"
     },
     "/colchoes-em-sao-jose-da-lapa/": {
-      "hash": "845f0bfe235a",
-      "lastmod": "2026-12-15"
+      "hash": "c5c143c82e58",
+      "lastmod": "2026-12-29"
     },
     "/colchoes-em-pedro-leopoldo/": {
-      "hash": "9bfd8247e87c",
-      "lastmod": "2026-12-15"
+      "hash": "fec12c5c7e9a",
+      "lastmod": "2026-12-29"
     },
     "/colchoes-em-santa-luzia/": {
-      "hash": "c40ebd345089",
-      "lastmod": "2026-12-15"
+      "hash": "93a7ef2391b7",
+      "lastmod": "2026-12-29"
     },
     "/colchoes-em-jaboticatubas/": {
-      "hash": "55b0470c8a79",
-      "lastmod": "2026-12-15"
+      "hash": "23bb8bbb10c9",
+      "lastmod": "2026-12-29"
     },
     "/colchoes-em-matozinhos/": {
-      "hash": "76d806b796eb",
-      "lastmod": "2026-12-15"
+      "hash": "08355431077a",
+      "lastmod": "2026-12-29"
     },
     "/colchoes-em-ribeirao-das-neves/": {
-      "hash": "51582b54fd70",
-      "lastmod": "2026-12-15"
+      "hash": "30c66a4a9e1f",
+      "lastmod": "2026-12-29"
     },
     "/colchoes-em-belo-horizonte/": {
-      "hash": "576ca9489db0",
-      "lastmod": "2026-12-15"
+      "hash": "62572ddc99c7",
+      "lastmod": "2026-12-29"
     },
     "/colchoes-em-sete-lagoas/": {
-      "hash": "0ec64865a426",
-      "lastmod": "2026-12-15"
+      "hash": "ec5ad6a29e82",
+      "lastmod": "2026-12-29"
     },
     "/guia/medidas-de-colchao/": {
       "hash": "c3eb3253fa72",
@@ -73,20 +73,20 @@
       "lastmod": "2026-11-26"
     },
     "/colchao-casal/": {
-      "hash": "49bb672d68d8",
-      "lastmod": "2026-12-15"
+      "hash": "40d5e1dd0c77",
+      "lastmod": "2026-12-29"
     },
     "/colchao-solteiro/": {
-      "hash": "5682a2dff9b4",
-      "lastmod": "2026-12-15"
+      "hash": "734f3515d5a3",
+      "lastmod": "2026-12-29"
     },
     "/colchao-queen/": {
-      "hash": "987bd233fdd3",
-      "lastmod": "2026-12-15"
+      "hash": "ed7747698f57",
+      "lastmod": "2026-12-29"
     },
     "/colchao-king/": {
-      "hash": "d627e2f1ad18",
-      "lastmod": "2026-12-15"
+      "hash": "2d78b3c38f2d",
+      "lastmod": "2026-12-29"
     }
   }
 }

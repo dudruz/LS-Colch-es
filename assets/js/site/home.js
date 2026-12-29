@@ -1,5 +1,6 @@
 // Site · Página inicial
 import { iniciarPagina, h, raw, ic, $, $$, selo, fmt, urlMidia, site, linkZap, linkMapa, cardProduto, revelar, hidratar, placeholder, rastrear, parcelas, textoParcela } from './comum.js';
+import { MOSTRAR_PRECO, TEXTO_PRECO } from './preco.js';
 
 const PADRAO = [{
   eyebrow: 'Loja de colchões em Lagoa Santa', titulo_1: 'Conforto que acolhe.', titulo_2: 'Sono que transforma.',
@@ -41,7 +42,7 @@ function midiaBanner(b) {
 function cartaoBanner(i, d) {
   if (i === 0) return h`<strong>Showroom em Lagoa Santa</strong><span>Venha deitar antes de decidir</span><a href="loja.html">Como chegar →</a>`;
   const p = d.campanha?.produto;
-  if (p) return h`<strong>a partir de ${fmt.reais(p.preco_a_partir)}</strong><span>${p.nome}</span><a href="produto.html?p=${encodeURIComponent(p.slug)}">Ver detalhes →</a>`;
+  if (p) return h`<strong>${MOSTRAR_PRECO ? `a partir de ${fmt.reais(p.preco_a_partir)}` : TEXTO_PRECO}</strong><span>${p.nome}</span><a href="produto.html?p=${encodeURIComponent(p.slug)}">Ver detalhes →</a>`;
   return h`<strong>Atendimento consultivo</strong><span>Fale com um especialista</span><a href="contato.html">Falar com a gente →</a>`;
 }
 
@@ -112,11 +113,12 @@ function montarOferta(c) {
     <div class="oferta-txt rv rv-d">
       <p class="eyebrow">Oferta do mês · ${c.nome}</p>
       <h2 class="titulo" style="font-size:clamp(38px,4.2vw,58px)">${p.nome}</h2>
-      <div style="margin-top:26px;display:flex;flex-wrap:wrap;align-items:flex-end;gap:12px 24px">
+      ${MOSTRAR_PRECO ? h`<div style="margin-top:26px;display:flex;flex-wrap:wrap;align-items:flex-end;gap:12px 24px">
         <div><small style="font-size:13px;color:var(--mut)">a partir de</small><div class="serif" style="font-weight:600;font-size:54px;line-height:1;color:var(--navy)">${fmt.reais(p.preco_a_partir)}</div></div>
         ${p.preco_normal_a_partir > p.preco_a_partir ? h`<div style="padding-bottom:6px;font-size:14px;color:var(--mut)">de <s>${fmt.reais(p.preco_normal_a_partir)}</s></div>` : ''}
       </div>
-      <p style="margin:10px 0 0;font-size:16px">${textoParcela(p.preco_a_partir)} no cartão</p>
+      <p style="margin:10px 0 0;font-size:16px">${textoParcela(p.preco_a_partir)} no cartão</p>` : h`<p class="serif" style="margin:26px 0 0;font-weight:600;font-size:36px;line-height:1.1;color:var(--navy)">${TEXTO_PRECO}</p>
+      <p style="margin:10px 0 0;font-size:16px">Em até <strong>${parcelas()}x sem juros</strong> no cartão</p>`}
       ${c.mostrar_contagem && c.termina_em ? h`
       <div style="margin-top:30px">
         <span style="font-size:12px;font-weight:600;letter-spacing:.2em;color:var(--navy)">A CONDIÇÃO TERMINA EM</span>

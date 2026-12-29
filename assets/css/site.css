@@ -185,6 +185,7 @@ button { font: inherit; }
 .preco { margin-top: auto; }
 .preco small { display: block; font-size: 12px; color: var(--mut); }
 .preco strong { display: block; font-family: var(--serif); font-weight: 600; font-size: 32px; line-height: 1.1; color: var(--navy); }
+.preco strong.consulte { font-size: 23px; line-height: 1.2; }
 .preco span { font-size: 13px; color: var(--mut); }
 .preco s { color: var(--mut); font-size: 14px; margin-left: 6px; }
 .card-acoes { display: flex; gap: 10px; }

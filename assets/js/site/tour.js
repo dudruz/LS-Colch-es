@@ -2,6 +2,7 @@
 // Site · Tour LS (jogo da loja): interface, missão, Dudu, cards e lead no CRM
 // =====================================================================
 import { iniciarPagina, h, raw, $, $$, fmt, site, urlMidia, cfg, parcelas, linkZap, rastrear, nomeFirmeza } from './comum.js';
+import { MOSTRAR_PRECO, TEXTO_PRECO } from './preco.js';
 import { Jogo, ZONAS } from '../tour/motor.js';
 import { novoCanvas, cama, bau, baseBox, mesa, CAMA } from '../tour/arte.js';
 import { efeito, musica, somLigado } from '../tour/som.js';
@@ -227,7 +228,7 @@ function abrirProduto(item) {
   const pintarPreco = () => {
     const v = variacaoDe(p, sel) || vars[0];
     const promo = v && p.na_campanha && v.preco_normal > v.preco;
-    $('.t-preco', painel).innerHTML = v ? String(h`
+    $('.t-preco', painel).innerHTML = !MOSTRAR_PRECO ? String(h`<strong>${TEXTO_PRECO}</strong><span>em até ${parcelas()}x sem juros</span>`) : v ? String(h`
       <small>${vars.length > 1 ? v.tamanho : 'Preço'}</small>
       <strong>${preco(v.preco)}${promo ? h` <s>${preco(v.preco_normal)}</s>` : ''}</strong>
       <span>ou ${parcelas()}x de ${preco(v.preco / parcelas())} sem juros</span>`) : '';
@@ -267,7 +268,7 @@ function abrirMissao() {
 
 function textoItemLista({ p, t }) {
   const v = variacaoDe(p, t) || (p.variacoes || [])[0];
-  return `${p.nome}${v && p.variacoes.length > 1 ? ` ${v.tamanho}` : ''}${v ? ` (${preco(v.preco)})` : ''}`;
+  return `${p.nome}${v && p.variacoes.length > 1 ? ` ${v.tamanho}` : ''}${v && MOSTRAR_PRECO ? ` (${preco(v.preco)})` : ''}`;
 }
 function abrirLista() {
   const itens = [...st.lista.values()];
@@ -377,7 +378,7 @@ function mostrarIndicacoes() {
     <h3 class="t-nome">${tamanhoNome} · conforto ${NOME_GRUPO[conforto]}${comBau ? ' · com baú' : ''}</h3>
     <ul class="t-indic">${st.indicados.map((i, k) => {
       const v = variacaoDe(i.p, i.t);
-      return h`<li><button type="button" class="t-ind" data-k="${k}"><span><b>${i.p.nome}</b><small>${i.p.categoria_slug === 'box-bau' ? 'Base baú' : nomeFirmeza(i.p.firmeza)}</small></span><strong>${v ? preco(v.preco) : ''}</strong></button></li>`;
+      return h`<li><button type="button" class="t-ind" data-k="${k}"><span><b>${i.p.nome}</b><small>${i.p.categoria_slug === 'box-bau' ? 'Base baú' : nomeFirmeza(i.p.firmeza)}</small></span><strong>${v && MOSTRAR_PRECO ? preco(v.preco) : ''}</strong></button></li>`;
     })}</ul>
     <p class="t-desc">Marquei no mapa com uma seta dourada. Chega perto e aperte A pra ver de pertinho.</p>
     <div class="t-acoes">

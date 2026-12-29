@@ -1,5 +1,6 @@
 // Site · Página de produto (produto.html?p=slug)
 import { iniciarPagina, h, raw, ic, $, $$, fmt, urlMidia, site, linkZap, linkMapa, cardProduto, revelar, ortobom, placeholder, barrasFirmeza, nomeFirmeza, rastrear, textoParcela, parcelas } from './comum.js';
+import { MOSTRAR_PRECO, TEXTO_PRECO } from './preco.js';
 
 const SELOS = { mais_escolhido: 'Mais escolhido', novidade: 'Novidade', oferta: 'Oferta' };
 let p;
@@ -45,13 +46,16 @@ function render() {
       </fieldset>` : ''}
       <div class="caixa-preco">
         <div>
-          <small style="font-size:12px;color:var(--mut)">${v ? v.tamanho + ' · ' : ''}${p.variacoes.length > 1 ? 'preço' : 'a partir de'}</small>
+          ${MOSTRAR_PRECO ? h`<small style="font-size:12px;color:var(--mut)">${v ? v.tamanho + ' · ' : ''}${p.variacoes.length > 1 ? 'preço' : 'a partir de'}</small>
           <div class="valor">${fmt.reais(v ? v.preco : p.preco_a_partir)}${v && v.preco_normal > v.preco ? h` <s style="font-size:20px;color:var(--mut)">${fmt.reais(v.preco_normal)}</s>` : ''}</div>
           <div style="margin-top:6px;font-size:16px">${textoParcela(v ? v.preco : p.preco_a_partir)} no cartão</div>
-          <span style="font-size:13px;color:var(--mut)">No Pix, consulte a condição com o consultor.</span>
+          <span style="font-size:13px;color:var(--mut)">No Pix, consulte a condição com o consultor.</span>` : h`
+          <small style="font-size:12px;color:var(--mut)">${v ? v.tamanho : ''}</small>
+          <div class="valor" style="font-size:32px;line-height:1.15">${TEXTO_PRECO}</div>
+          <div style="margin-top:6px;font-size:14px;color:var(--mut)">Diga sua cidade e bairro e o consultor passa o valor já com a entrega.</div>`}
           ${v?.pronta_entrega ? h`<div style="margin-top:10px"><span class="pronta">● Pronta entrega</span></div>` : ''}
         </div>
-        <a class="btn btn-navy btn-g btn-bloco" href="${linkZap(msgCompra())}" target="_blank" rel="noopener" data-zap>${ic.zap(22)} Comprar pelo WhatsApp</a>
+        <a class="btn btn-navy btn-g btn-bloco" href="${linkZap(msgCompra())}" target="_blank" rel="noopener" data-zap>${ic.zap(22)} ${MOSTRAR_PRECO ? 'Comprar pelo WhatsApp' : 'Consultar valor no WhatsApp'}</a>
         <a class="btn btn-contorno btn-bloco" href="loja.html">${ic.pin(18)} Experimentar na loja</a>
         <ul class="confianca">
           <li>${ic.escudo()} Garantia de fábrica ${p.fabricante || 'Ortobom'}</li>
@@ -145,7 +149,7 @@ function renderRelacionados() {
   render();
   renderDetalhes();
   renderRelacionados();
-  rastrear('ViewContent', { content_name: p.nome, value: p.preco_a_partir, currency: 'BRL' });
+  rastrear('ViewContent', { content_name: p.nome, ...(MOSTRAR_PRECO ? { value: p.preco_a_partir, currency: 'BRL' } : {}) });
 
   $('#produto').addEventListener('click', (e) => {
     const b = e.target.closest('[data-tam],[data-foto]');
