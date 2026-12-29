@@ -91,13 +91,13 @@ export function rastrear(evento, extra = {}) {
 // ---------------------------------------------------------------------
 // Topo, faixa de campanha, rodapé e botões fixos
 // ---------------------------------------------------------------------
-const PAGINAS = [['inicio', 'Início', 'index.html'], ['colchoes', 'Colchões', 'catalogo.html'], ['loja', 'A Loja', 'loja.html'], ['contato', 'Contato', 'contato.html']];
+const PAGINAS = [['inicio', 'Início', '/'], ['colchoes', 'Colchões', 'catalogo.html'], ['loja', 'A Loja', 'loja.html'], ['contato', 'Contato', 'contato.html']];
 
 function topo(ativa) {
   return h`
   <div class="topo-in">
     <div class="marca">
-      <a href="index.html" aria-label="LS Colchões, página inicial"><img src="assets/img/ls-logo-cor.svg" alt="LS Colchões" width="117" height="50"></a>
+      <a href="/" aria-label="LS Colchões, página inicial"><img src="assets/img/ls-logo-cor.svg" alt="LS Colchões" width="117" height="50"></a>
       <span class="revenda"><span>REVENDA AUTORIZADA</span>${ortobom()}</span>
     </div>
     <nav class="nav" id="menu-principal" aria-label="Principal">
@@ -138,6 +138,8 @@ function rodape() {
     <nav aria-label="Rodapé">
       <h2>NAVEGUE</h2>
       ${PAGINAS.map(([, nome, href]) => h`<a href="${href}">${nome}</a>`)}
+      <a href="/cama-box/">Cama box</a>
+      <a href="/ortobom/">Revenda Ortobom</a>
       <a href="/guia/">Guias de compra</a>
     </nav>
     <div>

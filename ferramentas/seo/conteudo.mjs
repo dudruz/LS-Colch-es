@@ -42,11 +42,25 @@ export const AREA_ATENDIMENTO = [
 export const CIDADES = [
   {
     slug: 'vespasiano', nome: 'Vespasiano', km: 8,
-    sobre: 'Vespasiano é vizinha de Lagoa Santa: a loja fica a uns 8 km, pela MG-010. Dá para passar no showroom no fim da tarde ou no sábado de manhã, deitar nos modelos e já sair com a entrega combinada.'
+    sobre: 'Vespasiano é vizinha de Lagoa Santa: a loja fica a uns 8 km, pela MG-010. Dá para passar no showroom no fim da tarde ou no sábado de manhã, deitar nos modelos e já sair com a entrega combinada.',
+    // "extra" e "faq": texto exclusivo da cidade (o resto da página é igual em todas)
+    extra: [
+      'Quem procura cama box em Vespasiano costuma querer trocar a cama inteira de uma vez. Na LS você monta o conjunto na mesma medida: escolhe o colchão deitando nele e combina com uma base box comum ou com um box baú, que guarda edredons e roupa de cama embaixo.'
+    ],
+    faq: [
+      ['Tem cama box para entregar em Vespasiano?', 'Tem. Você escolhe o colchão e a base (box comum ou box baú) na mesma medida, e o consultor combina a entrega em Vespasiano pelo WhatsApp, com frete e prazo informados antes de fechar.'],
+      ['Vale a pena ir de Vespasiano até a loja?', 'São uns 8 km pela MG-010. Deitar nos modelos antes de decidir faz diferença, e no sábado a loja abre das 8h30 às 13h.']
+    ]
   },
   {
     slug: 'confins', nome: 'Confins', km: 10,
-    sobre: 'De Confins, a cidade do aeroporto, até o showroom são uns 10 km pela MG-010. É perto o bastante para testar os colchões com calma antes de decidir, sem precisar ir até BH.'
+    sobre: 'De Confins, a cidade do aeroporto, até o showroom são uns 10 km pela MG-010. É perto o bastante para testar os colchões com calma antes de decidir, sem precisar ir até BH.',
+    extra: [
+      'Para quem mora em Confins, a loja de colchões mais perto com showroom Ortobom fica em Lagoa Santa: colchões de molas ensacadas e de espuma do solteiro ao king, cama box e box baú, tudo montado para testar.'
+    ],
+    faq: [
+      ['Onde comprar colchão perto de Confins?', 'A LS Colchões fica em Lagoa Santa, a uns 10 km de Confins pela MG-010, na Av. Pref. João Daher, 1277, loja 3. Dá para testar os modelos no showroom ou escolher pelo WhatsApp.']
+    ]
   },
   {
     slug: 'sao-jose-da-lapa', nome: 'São José da Lapa', km: 10,
@@ -192,5 +206,64 @@ export const TAMANHOS_SEO = [
       ['O king passa pela porta?', 'Na maioria das casas passa, porque o colchão vai de lado. Se a escada é estreita ou tem curva fechada, mande uma foto no WhatsApp que o consultor confere antes.'],
       ['Tem base box para colchão king?', 'Tem. A LS trabalha base box e box baú no tamanho king, para montar o conjunto na mesma compra.']
     ]
+  }
+];
+
+// ---------------------------------------------------------------------
+// Páginas de tema (cama box e revenda Ortobom). "filtro" escolhe quais
+// produtos visíveis aparecem na lista. "intro" e "secoes" aceitam HTML.
+// ---------------------------------------------------------------------
+export const TEMAS = [
+  {
+    slug: 'cama-box', trilha: 'Cama box',
+    titulo: 'Cama Box em Lagoa Santa · Conjunto Box e Box Baú Ortobom | LS Colchões',
+    descricao: 'Cama box (colchão + base box) e box baú Ortobom em Lagoa Santa/MG, do solteiro ao king. Teste no showroom e parcele em até 12x sem juros. Entrega na região.',
+    eyebrow: 'Revenda autorizada Ortobom', h1: 'Cama box em Lagoa Santa',
+    intro: [
+      'Cama box é o conjunto de colchão e base box na mesma medida. É a forma mais prática de trocar a cama inteira: a base deixa o colchão firme e nivelado, e o conjunto chega pronto para montar.',
+      'No showroom da LS, em Lagoa Santa, você escolhe o colchão deitando nele e combina com a base certa: box comum ou <a href="/box-bau/">box baú</a>, que guarda edredons, travesseiros e malas embaixo da cama.'
+    ],
+    cartaoTitulo: 'Cama box do solteiro ao king',
+    listaTitulo: 'Bases e conjuntos para montar a cama box',
+    filtro: (p) => ['conjuntos-box', 'bases', 'box-bau'].includes(p.categoria_slug),
+    secoes: [
+      { h2: 'Box comum ou box baú?', html: '<p>A <strong>base box comum</strong> é mais leve e costuma ser mais em conta. O <strong>box baú</strong> abre com pistões e vira um armário embaixo da cama, bom para quarto pequeno ou para quem precisa de espaço para roupa de cama. Os dois deixam o colchão firme, desde que tenham a mesma medida dele.</p>' },
+      { h2: 'Medidas da cama box', html: '<p>Solteiro 88 × 188 cm, viúva 128 × 188 cm, casal 138 × 188 cm, queen 158 × 198 cm e king 193 × 203 cm. A altura final soma a base e o colchão. Veja o <a href="/guia/medidas-de-colchao/">guia de medidas de colchão</a> e as páginas por tamanho: <a href="/colchao-casal/">casal</a>, <a href="/colchao-queen/">queen</a>, <a href="/colchao-king/">king</a> e <a href="/colchao-solteiro/">solteiro</a>.</p>' },
+      { h2: 'Escolha o colchão primeiro', html: '<p>A base sustenta, mas quem decide o conforto é o colchão. Comece pelos <a href="/colchoes/">colchões</a> e leia <a href="/guia/molas-ensacadas-ou-espuma/">molas ensacadas ou espuma</a> se estiver em dúvida.</p>' }
+    ],
+    faq: [
+      ['O que é cama box?', 'É o conjunto de colchão e base box na mesma medida. A base fica no lugar do estrado da cama e deixa o colchão firme e nivelado.'],
+      ['Cama box ou box baú: qual escolher?', 'O box baú guarda coisas embaixo da cama e é bom para quarto pequeno. A base box comum é mais leve e geralmente mais em conta. O colchão funciona bem nos dois, desde que a medida seja a mesma.'],
+      ['Posso comprar só a base e manter meu colchão?', 'Pode, se o colchão estiver em bom estado e a base for exatamente da mesma medida dele.'],
+      ['Vocês entregam cama box em Vespasiano, Confins e região?', 'Sim. A LS entrega em Lagoa Santa e nas cidades vizinhas, e o consultor informa frete e prazo pelo WhatsApp antes de você fechar.'],
+      ['Quais as formas de pagamento?', 'Cartão de crédito em até 12x sem juros, débito, Pix e dinheiro.']
+    ],
+    contatoTitulo: 'Quer montar sua cama box?',
+    msg: 'Olá! Quero montar uma cama box e preciso de ajuda para escolher.'
+  },
+  {
+    slug: 'ortobom', trilha: 'Revenda Ortobom',
+    titulo: 'Colchão Ortobom em Lagoa Santa · Revenda Autorizada | LS Colchões',
+    descricao: 'Revenda autorizada Ortobom em Lagoa Santa/MG: colchões, cama box e box baú com garantia de fábrica. Teste no showroom na Av. Pref. João Daher, 1277.',
+    eyebrow: 'Lagoa Santa e região', h1: 'Colchão Ortobom em Lagoa Santa',
+    intro: [
+      'A LS Colchões é revenda autorizada Ortobom em Lagoa Santa/MG. Os colchões, as bases e os box baú chegam lacrados de fábrica, com a garantia da Ortobom.',
+      'A diferença de comprar numa revenda com showroom é testar antes: os modelos ficam montados para você deitar com calma e comparar firmeza, altura e tecnologia com um consultor ao lado.'
+    ],
+    cartaoTitulo: 'Ortobom com showroom em Lagoa Santa',
+    listaTitulo: 'Modelos Ortobom para conhecer',
+    filtro: () => true,
+    secoes: [
+      { h2: 'Por que comprar numa revenda autorizada', html: '<p>Na revenda autorizada o produto vem da fábrica com a garantia oficial da Ortobom. Se tiver dúvida sobre a garantia de um modelo, o consultor da LS explica antes da compra.</p>' },
+      { h2: 'Colchões Ortobom de molas ensacadas e de espuma', html: '<p>A LS trabalha colchões Ortobom de molas ensacadas e de espuma, do solteiro ao king. Veja a diferença entre os dois no guia <a href="/guia/molas-ensacadas-ou-espuma/">molas ensacadas ou espuma</a> e conheça os <a href="/colchoes/">colchões</a> e a <a href="/cama-box/">cama box</a>.</p>' }
+    ],
+    faq: [
+      ['A LS Colchões é revenda autorizada Ortobom?', 'Sim. A LS Colchões é revenda autorizada Ortobom em Lagoa Santa/MG, na Av. Pref. João Daher, 1277, loja 3.'],
+      ['O colchão Ortobom comprado na LS tem garantia?', 'Tem a garantia de fábrica da Ortobom. O prazo depende do modelo e vem informado no produto.'],
+      ['Dá para testar o colchão Ortobom antes de comprar?', 'Dá. No showroom em Lagoa Santa os modelos ficam montados para você deitar e comparar.'],
+      ['Qual o horário da loja?', 'Segunda a sexta, das 9h às 19h, e sábado, das 8h30 às 13h.']
+    ],
+    contatoTitulo: 'Quer conhecer os colchões Ortobom?',
+    msg: 'Olá! Quero conhecer os colchões Ortobom da LS.'
   }
 ];

@@ -139,8 +139,11 @@ function renderRelacionados() {
     $('#produto').innerHTML = String(h`<div class="vazio" style="margin:40px 0"><h1 class="serif" style="color:var(--navy);font-weight:500">Produto não encontrado</h1><p>Ele pode ter saído do catálogo. Veja os outros modelos ou fale com a gente.</p><a class="btn btn-navy" href="catalogo.html">Ver colchões</a></div>`);
     return;
   }
-  document.title = `${p.nome} · LS Colchões`;
-  $('meta[name="description"]').setAttribute('content', (p.descricao_curta || p.nome).slice(0, 155));
+  // página estática (gerada por ferramentas/seo) já tem título e descrição de SEO: não sobrescrever
+  if (!estatica) {
+    document.title = `${p.nome} · LS Colchões`;
+    $('meta[name="description"]').setAttribute('content', (p.descricao_curta || p.nome).slice(0, 155));
+  }
   tam = Math.max(0, p.variacoes.findIndex((v) => v.tamanho_codigo === 'C'));
   render();
   renderDetalhes();

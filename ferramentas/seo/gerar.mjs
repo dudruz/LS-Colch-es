@@ -21,7 +21,7 @@ import { existsSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { SITE, LOJA, AREA_ATENDIMENTO, CIDADES, GUIAS, TAMANHOS_SEO } from './conteudo.mjs';
+import { SITE, LOJA, AREA_ATENDIMENTO, CIDADES, GUIAS, TAMANHOS_SEO, TEMAS } from './conteudo.mjs';
 
 const RAIZ = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const MANIFESTO = path.join(RAIZ, 'ferramentas/seo/gerado.json');
@@ -34,6 +34,7 @@ const OG_PADRAO = `${SITE}/assets/img/fotos/showroom.jpg`;
 const configJs = await readFile(path.join(RAIZ, 'assets/js/config.js'), 'utf8');
 const SUPABASE_URL = configJs.match(/SUPABASE_URL\s*=\s*'([^']+)'/)[1];
 const SUPABASE_KEY = configJs.match(/SUPABASE_ANON_KEY\s*=\s*'([^']+)'/)[1];
+const LOGO_ORTOBOM = (configJs.match(/LOGO_ORTOBOM\s*=\s*'([^']*)'/) || [])[1] || '';
 
 async function rpc(nome, args = {}) {
   const r = await fetch(`${SUPABASE_URL}/rest/v1/rpc/${nome}`, {
@@ -92,6 +93,10 @@ function schemaLoja() {
     hasMap: MAPA_PERFIL,
     openingHoursSpecification: LOJA.horarios.map((h) => ({ '@type': 'OpeningHoursSpecification', dayOfWeek: h.dias, opens: h.abre, closes: h.fecha })),
     areaServed: AREA_ATENDIMENTO.map((c) => ({ '@type': 'City', name: `${c}, MG` })),
+    contactPoint: {
+      '@type': 'ContactPoint', telephone: LOJA.telefone, contactType: 'sales', areaServed: 'BR', availableLanguage: 'pt-BR',
+      url: `https://wa.me/${digitos(LOJA.telefone)}`
+    },
     sameAs: [LOJA.instagram, MAPA_PERFIL],
     brand: { '@type': 'Brand', name: 'Ortobom' }
   };
@@ -106,7 +111,63 @@ const schemaFaq = (faq) => ({
 });
 
 // ---------------------------------------------------------------------
-// Moldura da página (mesmo topo/rodapé do site, montados pelo comum.js)
+// Topo e rodapé em HTML estático. O comum.js troca pelos interativos quando
+// o JS carrega; até lá (e para robôs que não rodam JS, como os de IA) o menu,
+// o endereço, o WhatsApp, o horário e os links de cidades já estão na página.
+// Manter a marcação parecida com topo() e rodape() do assets/js/site/comum.js.
+// ---------------------------------------------------------------------
+const MENU = [['inicio', 'Início', '/'], ['colchoes', 'Colchões', '/catalogo.html'], ['loja', 'A Loja', '/loja.html'], ['contato', 'Contato', '/contato.html']];
+const HORARIO_TEXTO = 'Seg a sex, 9h às 19h · Sáb, 8h30 às 13h';
+const TELEFONE_TEXTO = (() => { const d = digitos(LOJA.telefone).slice(2); return `(${d.slice(0, 2)}) ${d.slice(2, 7)}-${d.slice(7)}`; })();
+function topoEstatico(ativa) {
+  return `<header id="topo" class="topo">
+  <div class="topo-in">
+    <div class="marca">
+      <a href="/" aria-label="LS Colchões, página inicial"><img src="/assets/img/ls-logo-cor.svg" alt="LS Colchões" width="117" height="50"></a>
+      <span class="revenda"><span>REVENDA AUTORIZADA</span>${LOGO_ORTOBOM ? `<img class="logo-ortobom" src="${esc(LOGO_ORTOBOM)}" alt="Ortobom" decoding="async">` : '<span class="ortobom">ORTOBOM</span>'}</span>
+    </div>
+    <nav class="nav" id="menu-principal" aria-label="Principal">${MENU.map(([id, nome, href]) => `<a href="${href}"${id === ativa ? ' aria-current="page"' : ''}>${nome}</a>`).join('')}</nav>
+    <a class="btn btn-navy" ${linkZapAttr('Olá! Vim pelo site da LS Colchões e quero ajuda para escolher.')} data-zap>Falar com consultor</a>
+  </div>
+</header>`;
+}
+function rodapeEstatico() {
+  return `<footer id="rodape" class="rodape">
+  <div class="rodape-grade">
+    <div>
+      <img src="/assets/img/ls-logo-branca.svg" alt="LS Colchões" width="131" height="56" loading="lazy">
+      <p class="lema">Conforto que acolhe.<br>Sono que transforma.</p>
+    </div>
+    <nav aria-label="Rodapé">
+      <h2>NAVEGUE</h2>
+      ${MENU.map(([, nome, href]) => `<a href="${href}">${nome}</a>`).join('')}
+      <a href="/cama-box/">Cama box</a>
+      <a href="/ortobom/">Revenda Ortobom</a>
+      <a href="/guia/">Guias de compra</a>
+    </nav>
+    <div>
+      <h2>VISITE A LOJA</h2>
+      <p style="margin:0 0 8px">${esc(LOJA.rua)}, ${esc(LOJA.bairro)} · ${esc(LOJA.cidade)}/${esc(LOJA.uf)} · CEP ${esc(LOJA.cep)}</p>
+      <p style="margin:0 0 8px">${HORARIO_TEXTO}</p>
+      <a href="${MAPA}" data-mapa target="_blank" rel="noopener" style="color:#E8D6A8;font-weight:600">Como chegar</a>
+    </div>
+    <div>
+      <h2>ATENDIMENTO</h2>
+      <p style="margin:0 0 12px">WhatsApp ${TELEFONE_TEXTO}, em horário comercial.</p>
+      <a class="btn btn-ouro" ${linkZapAttr('Olá! Vim pelo site da LS Colchões e quero ajuda para escolher.')} data-zap style="display:inline-flex;min-height:48px">Falar no WhatsApp</a>
+      <a href="${LOJA.instagram}" target="_blank" rel="noopener" style="margin-top:8px;color:#E8D6A8">@ls_colchoes</a>
+    </div>
+  </div>
+  <p class="rodape-cidades">Atendemos Lagoa Santa e região: ${CIDADES.map((x) => `<a href="/colchoes-em-${x.slug}/">${esc(x.nome)}</a>`).join(' · ')}</p>
+  <p class="rodape-cidades">Por tamanho: ${TAMANHOS_SEO.map((x) => `<a href="/${x.slug}/">Colchão ${esc(x.nome.toLowerCase())}</a>`).join(' · ')}</p>
+  <div class="rodape-base">
+    <span>© ${HOJE.slice(0, 4)} LS Colchões · CNPJ ${esc(LOJA.cnpj)}</span>
+  </div>
+</footer>`;
+}
+
+// ---------------------------------------------------------------------
+// Moldura da página (topo/rodapé estáticos, trocados pelo comum.js)
 // ---------------------------------------------------------------------
 function pagina({ caminho, titulo, descricao, corpo, schemas = [], ativa = '', script = 'assets/js/site/estatica.js', bodyAttrs = '', og = OG_PADRAO, tipoOg = 'website' }) {
   const url = SITE + caminho;
@@ -136,11 +197,11 @@ ${schemas.map(jsonLd).join('\n')}
 </head>
 <body data-pagina="${esc(ativa)}" ${bodyAttrs}>
 <a class="pular" href="${esc(caminho)}#conteudo">Pular para o conteúdo</a>
-<header id="topo"></header>
+${topoEstatico(ativa)}
 <main id="conteudo">
 ${corpo}
 </main>
-<footer id="rodape"></footer>
+${rodapeEstatico()}
 <script type="module" src="${script}"></script>
 </body>
 </html>
@@ -170,6 +231,8 @@ function blocoFaq(faq) {
 const urlProduto = (p) => `/${p.categoria_slug}/${p.slug}/`;
 const ehColchao = (p) => p.categoria_slug === 'colchoes' && !/^colch/i.test(p.nome);
 const nomeSeo = (p) => (ehColchao(p) ? `Colchão ${p.nome}` : p.nome);
+/** Texto alternativo das fotos: nome + marca + tipo + altura (ex.: "Colchão Exclusive Sleep Ortobom, molas ensacadas, 32 cm de altura") */
+const altProduto = (p, marca = 'Ortobom') => [`${nomeSeo(p)} ${marca}`, p.tipo && p.tipo.toLowerCase(), p.altura_cm && `${cm(p.altura_cm)} cm de altura`].filter(Boolean).join(', ');
 const FIRMEZA = ['', 'Muito macia', 'Macia', 'Média', 'Firme', 'Muito firme'];
 
 function cardEstatico(p) {
@@ -177,7 +240,7 @@ function cardEstatico(p) {
   const img = urlMidia(p.capa);
   return `
     <article class="card-prod" data-vis>
-      <a class="img" href="${url}" tabindex="-1" aria-hidden="true">${img ? `<img src="${esc(img)}" alt="${esc(nomeSeo(p))}" loading="lazy" decoding="async">` : '<div class="ph">Foto do produto</div>'}${p.tipo ? `<span class="etiqueta">${esc(p.tipo)}</span>` : ''}</a>
+      <a class="img" href="${url}" tabindex="-1" aria-hidden="true">${img ? `<img src="${esc(img)}" alt="${esc(altProduto(p))}" loading="lazy" decoding="async">` : '<div class="ph">Foto do produto</div>'}${p.tipo ? `<span class="etiqueta">${esc(p.tipo)}</span>` : ''}</a>
       <div class="card-corpo">
         <div><h3><a href="${url}">${esc(p.nome)}</a></h3>${p.altura_cm ? `<p class="meta">Altura ${cm(p.altura_cm)} cm</p>` : ''}</div>
         ${p.firmeza ? `<div class="firmeza"><span>Firmeza</span><strong>${FIRMEZA[p.firmeza]}</strong></div>` : ''}
@@ -196,7 +259,7 @@ function paginaProduto(p, cat) {
   const max = Math.max(...precos);
   const tamanhos = vars.map((v) => v.tamanho).join(', ');
   const titulo = `${nomeSeo(p)}${p.categoria_slug === 'colchoes' ? ' Ortobom' : ''}${vars.length > 1 && vars.length <= 4 ? ` · ${tamanhos.replace(/, ([^,]*)$/, ' e $1')}` : ''} · LS Colchões Lagoa Santa`;
-  const descricao = corta(`${p.descricao_curta || p.nome}. Em Lagoa Santa/MG, a partir de ${reais(min)} em até ${PARCELAS}x sem juros.`, 158);
+  const descricao = corta(`${String(p.descricao_curta || p.nome).trim().replace(/[.!…]+$/, '')}. Em Lagoa Santa/MG, a partir de ${reais(min)} em até ${PARCELAS}x sem juros.`, 158);
   const trilhaItens = [['Início', '/'], [cat.nome, `/${cat.slug}/`], [p.nome, caminho]];
   const marca = (p.ficha || []).find((f) => /marca/i.test(f.campo))?.valor || 'Ortobom';
   const schema = {
@@ -216,7 +279,7 @@ function paginaProduto(p, cat) {
     <div class="wrap" id="produto">
       ${trilha(trilhaItens)}
       <div class="produto" style="margin-top:28px">
-        <div class="galeria"><div class="foto-principal">${fotos[0] ? `<img src="${esc(fotos[0])}" alt="${esc(nomeSeo(p))}" fetchpriority="high">` : '<div class="ph">Foto do produto</div>'}</div></div>
+        <div class="galeria"><div class="foto-principal">${fotos[0] ? `<img src="${esc(fotos[0])}" alt="${esc(altProduto(p, marca))}" fetchpriority="high">` : '<div class="ph">Foto do produto</div>'}</div></div>
         <div class="info-prod">
           <div>
             <p class="eyebrow" style="gap:12px">${esc(marca)} ${p.tipo ? '· ' + esc(p.tipo) : ''}</p>
@@ -300,6 +363,7 @@ function paginaCidade(c, destaques) {
   const nomeH1 = c.regiao ? `${c.nome} (${c.regiao})` : c.nome;
   const trilhaItens = [['Início', '/'], [`Colchões em ${c.nome}`, caminho]];
   const faq = [
+    ...(c.faq || []),
     [`A LS Colchões entrega em ${c.nome}?`, `Sim. ${c.nome} está na área de atendimento da LS. O consultor confirma o valor do frete e o prazo pelo WhatsApp antes de você fechar a compra.`],
     ['Dá para comprar sem ir até a loja?', 'Dá. Pelo WhatsApp o consultor entende como você dorme, manda fotos e vídeos dos modelos, passa as medidas e fecha a compra com você.'],
     ['Quais as formas de pagamento?', `Cartão de crédito em até ${PARCELAS}x sem juros, débito, Pix e dinheiro.`],
@@ -313,9 +377,10 @@ function paginaCidade(c, destaques) {
       <div class="duas-col" style="margin-top:28px;align-items:flex-start">
         <div>
           <p class="eyebrow">Loja de colchões perto de ${esc(c.nome)}</p>
-          <h1 class="titulo">Colchões em ${esc(nomeH1)}</h1>
+          <h1 class="titulo">Colchão e cama box em ${esc(nomeH1)}</h1>
           <p class="texto">${esc(c.sobre)}</p>
-          <p class="texto">A LS Colchões é revenda autorizada Ortobom: colchões de molas ensacadas e de espuma, box baú e travesseiros, com garantia de fábrica e parcelamento em até ${PARCELAS}x sem juros no cartão.</p>
+          ${(c.extra || []).map((t) => `<p class="texto">${esc(t)}</p>`).join('')}
+          <p class="texto">A LS Colchões é <a href="/ortobom/">revenda autorizada Ortobom</a>: colchões de molas ensacadas e de espuma, <a href="/cama-box/">cama box</a> (colchão + base na mesma medida), box baú e travesseiros, com garantia de fábrica e parcelamento em até ${PARCELAS}x sem juros no cartão.</p>
           <div style="display:flex;flex-wrap:wrap;gap:12px;margin-top:28px">
             <a class="btn btn-navy" ${linkZapAttr(`Olá! Sou de ${c.nome} e quero ajuda para escolher um colchão.`)}>Falar com consultor</a>
             <a class="btn btn-contorno" href="${MAPA}" data-mapa target="_blank" rel="noopener">Como chegar à loja</a>
@@ -351,10 +416,67 @@ function paginaCidade(c, destaques) {
   </section>`;
   return pagina({
     caminho,
-    titulo: `Colchões em ${c.nome} · Loja Ortobom a ${c.km} km · LS Colchões`,
-    descricao: corta(`Loja de colchões perto de ${c.nome}: revenda Ortobom em Lagoa Santa, a uns ${c.km} km. Molas ensacadas, espuma e box baú em até ${PARCELAS}x sem juros.`, 158),
+    titulo: `Colchão e Cama Box em ${c.nome} · Ortobom a ${c.km} km | LS Colchões`,
+    descricao: corta(`Colchão e cama box perto de ${c.nome}: revenda Ortobom em Lagoa Santa, a uns ${c.km} km. Molas ensacadas, espuma e box baú em até ${PARCELAS}x sem juros.`, 158),
     corpo, schemas: [schemaTrilha(trilhaItens), schemaFaq(faq)]
   });
+}
+
+// ---------------------------------------------------------------------
+// Páginas de tema: cama box e revenda Ortobom (texto em conteudo.mjs)
+// ---------------------------------------------------------------------
+function paginaTema(t, itens) {
+  const caminho = `/${t.slug}/`;
+  const trilhaItens = [['Início', '/'], [t.trilha, caminho]];
+  const lista = itens.filter(t.filtro);
+  const min = lista.length ? Math.min(...lista.map((p) => Number(p.preco_a_partir))) : null;
+  const corpo = `
+  <section class="sec" style="padding:28px 0 64px">
+    <div class="wrap">
+      ${trilha(trilhaItens)}
+      <div class="duas-col" style="margin-top:28px;align-items:flex-start">
+        <div>
+          <p class="eyebrow">${esc(t.eyebrow)}</p>
+          <h1 class="titulo">${esc(t.h1)}</h1>
+          ${t.intro.map((x) => `<p class="texto">${x}</p>`).join('')}
+          <div style="display:flex;flex-wrap:wrap;gap:12px;margin-top:28px">
+            <a class="btn btn-navy" ${linkZapAttr(t.msg)}>Falar com consultor</a>
+            <a class="btn btn-contorno" href="${MAPA}" data-mapa target="_blank" rel="noopener">Como chegar à loja</a>
+          </div>
+        </div>
+        <div class="cartao-navy">
+          <h2 style="position:relative;margin:0;font-family:var(--serif);font-weight:500;font-size:30px;color:#fff">${esc(t.cartaoTitulo)}</h2>
+          ${min ? `<p style="position:relative;margin:16px 0 0">A partir de <strong>${reais(min)}</strong>, ou ${PARCELAS}x de ${reais(min / PARCELAS)} sem juros no cartão.</p>` : ''}
+          <p style="position:relative;margin:12px 0 0">Showroom na ${esc(LOJA.rua)}, ${esc(LOJA.bairro)}, Lagoa Santa. ${HORARIO_TEXTO}.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+  ${lista.length ? `<section class="sec sec-branca" style="padding:80px 0">
+    <div class="wrap">
+      <div class="hd-sec"><div><p class="eyebrow">No showroom</p><h2 class="titulo">${esc(t.listaTitulo)}</h2></div><a class="link-seta" href="/catalogo.html">Ver todo o catálogo →</a></div>
+      <div class="grade-cards">${lista.map(cardEstatico).join('')}</div>
+    </div>
+  </section>` : ''}
+  <section class="sec" style="padding:80px 0">
+    <div class="wrap" style="max-width:860px">
+      ${t.secoes.map((x) => `<h2 class="titulo" style="font-size:32px;margin-top:40px">${esc(x.h2)}</h2><div class="texto" style="max-width:none">${x.html}</div>`).join('')}
+    </div>
+    <div class="wrap duas-col" style="align-items:flex-start;margin-top:56px">
+      <div style="flex:1 1 320px"><p class="eyebrow">Dúvidas</p><h2 class="titulo">Perguntas frequentes</h2></div>
+      <div style="flex:2 1 560px">${blocoFaq(t.faq)}</div>
+    </div>
+    <div class="wrap">
+      ${blocoContato(t.contatoTitulo, 'Um consultor responde pelo WhatsApp em horário comercial.', t.msg)}
+      <p style="margin-top:40px;font-size:14px">Entregamos em: ${CIDADES.map((x) => `<a href="/colchoes-em-${x.slug}/">${esc(x.nome)}</a>`).join(' · ')}.</p>
+    </div>
+  </section>`;
+  const schemas = [schemaTrilha(trilhaItens), schemaFaq(t.faq)];
+  if (lista.length) schemas.push({
+    '@context': 'https://schema.org', '@type': 'ItemList', name: t.h1,
+    itemListElement: lista.map((p, i) => ({ '@type': 'ListItem', position: i + 1, url: SITE + urlProduto(p), name: nomeSeo(p) }))
+  });
+  return pagina({ caminho, titulo: t.titulo, descricao: corta(t.descricao, 158), corpo, ativa: 'colchoes', schemas });
 }
 
 // ---------------------------------------------------------------------
@@ -461,7 +583,8 @@ function paginaGuia(g, tamanhos) {
     caminho, titulo: `${g.titulo} · LS Colchões`, descricao: g.descricao, corpo, tipoOg: 'article',
     schemas: [schemaTrilha(trilhaItens), schemaFaq(g.faq), {
       '@context': 'https://schema.org', '@type': 'Article', headline: g.titulo, description: g.descricao,
-      inLanguage: 'pt-BR', mainEntityOfPage: SITE + caminho, author: { '@id': `${SITE}/#loja` }, publisher: { '@id': `${SITE}/#loja` }
+      inLanguage: 'pt-BR', mainEntityOfPage: SITE + caminho, author: { '@id': `${SITE}/#loja` }, publisher: { '@id': `${SITE}/#loja` },
+      datePublished: g.publicado, dateModified: g.atualizado || g.publicado
     }]
   });
 }
@@ -488,15 +611,21 @@ const FIXAS = [
   { arquivo: 'index.html', caminho: '/', loja: true },
   { arquivo: 'catalogo.html', caminho: '/catalogo.html' },
   { arquivo: 'loja.html', caminho: '/loja.html', loja: true, og: `${SITE}/assets/img/fotos/fachada.jpg` },
-  { arquivo: 'contato.html', caminho: '/contato.html' },
+  { arquivo: 'contato.html', caminho: '/contato.html', loja: true },
   { arquivo: 'tour.html', caminho: '/tour.html', og: `${SITE}/assets/img/tour/preview.png` }
 ];
 async function atualizarFixas() {
   for (const f of FIXAS) {
     const arq = path.join(RAIZ, f.arquivo);
     let html = await readFile(arq, 'utf8');
+    const titulo = (html.match(/<title>([^<]*)<\/title>/) || [])[1] || '';
+    const desc = (html.match(/<meta name="description" content="([^"]*)"/) || [])[1] || '';
     const bloco = `<!--seo-->
 <link rel="canonical" href="${SITE}${f.caminho}">
+<meta property="og:type" content="website">
+<meta property="og:title" content="${titulo}">
+<meta property="og:description" content="${desc}">
+<meta property="og:locale" content="pt_BR">
 <meta property="og:url" content="${SITE}${f.caminho}">
 <meta property="og:image" content="${f.og || OG_PADRAO}">
 <meta property="og:site_name" content="LS Colchões">
@@ -504,6 +633,9 @@ ${f.loja ? jsonLd(schemaLoja()) + '\n' : ''}<!--/seo-->`;
     // função no replace: um texto com "$$" (ex.: priceRange) viraria "$" se fosse passado direto
     if (html.includes('<!--seo-->')) html = html.replace(/<!--seo-->[\s\S]*?<!--\/seo-->/, () => bloco);
     else html = html.replace('</head>', () => `${bloco}\n</head>`);
+    const ativa = (html.match(/<body[^>]*data-pagina="([^"]*)"/) || [])[1] || '';
+    html = html.replace(/<header id="topo"[^>]*>[\s\S]*?<\/header>/, () => topoEstatico(ativa));
+    html = html.replace(/<footer id="rodape"[^>]*>[\s\S]*?<\/footer>/, () => rodapeEstatico());
     await writeFile(arq, html);
   }
 }
@@ -517,7 +649,7 @@ const novo = { paginas: {} };
 async function salvar(caminho, html) {
   const hash = createHash('sha1').update(html).digest('hex').slice(0, 12);
   const antes = anterior.paginas[caminho];
-  novo.paginas[caminho] = { hash, lastmod: antes && antes.hash === hash ? antes.lastmod : HOJE };
+  novo.paginas[caminho] = { hash, lastmod: antes && antes.hash === hash ? antes.lastmod : HOJE, criado: antes?.criado || antes?.lastmod || HOJE };
   const dir = path.join(RAIZ, caminho);
   await mkdir(dir, { recursive: true });
   await writeFile(path.join(dir, 'index.html'), html);
@@ -550,8 +682,24 @@ for (const cat of categorias) {
 // cidades e guias
 const destaques = itens.filter((p) => p.categoria_slug === 'colchoes').slice(0, 4).concat(itens.filter((p) => p.categoria_slug !== 'colchoes').slice(0, 2)).slice(0, 4);
 for (const c of CIDADES) await salvar(`/colchoes-em-${c.slug}/`, paginaCidade(c, destaques));
-for (const g of GUIAS) await salvar(`/guia/${g.slug}/`, paginaGuia(g, tamanhos));
+for (const g of GUIAS) {
+  // datas do Article: primeira vez que a página foi gerada e última mudança de conteúdo.
+  // O hash só é conhecido depois de montar o HTML, então monta, compara e, se mudou, data de hoje.
+  const caminho = `/guia/${g.slug}/`;
+  const antes = anterior.paginas[caminho];
+  g.publicado = antes?.criado || antes?.lastmod || HOJE;
+  g.atualizado = antes?.lastmod || HOJE;
+  let html = paginaGuia(g, tamanhos);
+  if (antes && createHash('sha1').update(html).digest('hex').slice(0, 12) !== antes.hash) {
+    g.atualizado = HOJE;
+    html = paginaGuia(g, tamanhos);
+  }
+  await salvar(caminho, html);
+}
 await salvar('/guia/', paginaGuias());
+
+// temas (cama box, revenda Ortobom)
+for (const t of TEMAS) await salvar(`/${t.slug}/`, paginaTema(t, itens));
 
 // tamanhos (colchão casal, solteiro, queen, king)
 for (const t of TAMANHOS_SEO) await salvar(`/${t.slug}/`, paginaTamanho(t, produtosCompletos, tamanhos.find((x) => x.codigo === t.codigo)));
@@ -583,6 +731,36 @@ Disallow: /painel/
 Disallow: /ferramentas/
 
 Sitemap: ${SITE}/sitemap.xml
+`);
+// llms.txt: resumo da loja para assistentes de IA (só fatos que já estão no site)
+await writeFile(path.join(RAIZ, 'llms.txt'), `# ${LOJA.nome}
+
+> Loja de colchões em ${LOJA.cidade}/${LOJA.uf}, revenda autorizada Ortobom. Colchões, cama box (conjunto box), box baú e travesseiros, com showroom para testar antes de comprar e entrega em ${LOJA.cidade} e região.
+
+- Endereço: ${LOJA.rua}, ${LOJA.bairro}, ${LOJA.cidade}/${LOJA.uf}, CEP ${LOJA.cep}
+- WhatsApp: ${TELEFONE_TEXTO}
+- Horário: ${HORARIO_TEXTO}; domingo fechado
+- Pagamento: cartão de crédito em até ${PARCELAS}x sem juros, débito, Pix e dinheiro
+- Atende: ${AREA_ATENDIMENTO.join(', ')}
+- Instagram: ${LOJA.instagram}
+
+## Páginas principais
+
+- [Início](${SITE}/)
+- [Colchões](${SITE}/colchoes/)
+- [Cama box](${SITE}/cama-box/)
+- [Revenda Ortobom em Lagoa Santa](${SITE}/ortobom/)
+- [A loja (showroom)](${SITE}/loja.html)
+- [Contato](${SITE}/contato.html)
+${TAMANHOS_SEO.map((x) => `- [Colchão ${x.nome.toLowerCase()}](${SITE}/${x.slug}/)`).join('\n')}
+
+## Cidades atendidas
+
+${CIDADES.map((x) => `- [${x.nome}](${SITE}/colchoes-em-${x.slug}/)`).join('\n')}
+
+## Guias
+
+${GUIAS.map((g) => `- [${g.h1}](${SITE}/guia/${g.slug}/)`).join('\n')}
 `);
 await writeFile(MANIFESTO, JSON.stringify(novo, null, 2) + '\n');
 console.log(`${Object.keys(novo.paginas).length} página(s) gerada(s) · sitemap.xml e robots.txt atualizados`);
