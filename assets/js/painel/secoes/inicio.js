@@ -1,7 +1,7 @@
 // Visão geral: KPIs com comparação, gráfico, meta da loja, funil, origens, produtos, equipe e operação do dia
 import { painel, fmt } from '../../api.js';
 import { h } from '../../html.js';
-import { cardTrocas } from '../trocas.js?v=20261230b';
+import { cardTrocas } from '../trocas.js?v=20261230c';
 import { barraPeriodo, ligarPeriodo, lerPeriodo, delta, pill, tagOrigem, vazio, erroBloco, carregando, PERIODOS, ROT } from '../ui.js';
 
 const nomesMes = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
@@ -87,7 +87,7 @@ export default async function inicio(el, ctx) {
     corpo.innerHTML = String(carregando());
     try {
       const [d, m, trocas, saldoSplit, aReceber] = await Promise.all([painel.dashboard(per.tipo, per.de, per.ate), painel.metas().catch(() => null), cardTrocas(), ctx.pode.admin ? painel.split.saldo().catch(() => null) : null,
-        import('./vendas.js?v=20261230b').then((m) => m.cardAReceber(ctx, { compacto: true })).catch(() => '')]);
+        import('./vendas.js?v=20261230c').then((m) => m.cardAReceber(ctx, { compacto: true })).catch(() => '')]);
       const k = d.kpis;
       const comp = true; // todo período compara com o anterior de mesma duração
       const porHora = d.periodo.por_hora;

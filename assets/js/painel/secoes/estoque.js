@@ -2,7 +2,7 @@
 import { painel, fmt } from '../../api.js';
 import { h, raw, $, $$, debounce } from '../../html.js';
 import { icp, ROT, toast, modal, confirmar, carregando, vazio, erroBloco } from '../ui.js';
-import { abaTrocas, novaTroca } from '../trocas.js?v=20261230b';
+import { abaTrocas, novaTroca } from '../trocas.js?v=20261230c';
 
 const PASSOS = ['pedido', 'faturado', 'em_transito', 'recebido'];
 const EM_ROTA = ['pedido', 'faturado', 'em_transito'];

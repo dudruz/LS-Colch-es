@@ -28,7 +28,7 @@ export default async function trafego(el, ctx) {
   async function carregar() {
     corpo.innerHTML = String(carregando());
     try {
-      [d, sv] = await Promise.all([painel.trafego(per.tipo, per.de, per.ate), painel.siteEventos(per.tipo, per.de, per.ate).catch(() => null)]);
+      [d, sv] = await Promise.all([painel.trafego(per.tipo, per.de, per.ate), (painel.siteEventos ? painel.siteEventos(per.tipo, per.de, per.ate).catch(() => null) : null)]);
       render();
     } catch (err) { corpo.innerHTML = String(erroBloco(err)); }
   }
