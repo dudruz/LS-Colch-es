@@ -12,5 +12,7 @@ export const DDI = '55';
 export const LOGO_ORTOBOM = 'assets/img/ortobom.png';
 
 // Rastreamento para o tráfego pago. Deixe vazio até ter os IDs.
-export const META_PIXEL_ID = '';
-export const GA4_ID = '';
+export const META_PIXEL_ID = '1502008544715011'; // Pixel "LS Colchões – Site" (portfólio 313 - LS Colchões)
+export const GA4_ID = 'G-Y6LCNFR7LL';         // GA4 lscolchoes.com.br (comercial@lscolchoes.com.br)
+export const GOOGLE_ADS_ID = '';              // ex.: 'AW-123456789' (quando a conta do Google Ads existir)
+export const GOOGLE_ADS_WHATS = '';           // rótulo da conversão "Clique no WhatsApp"

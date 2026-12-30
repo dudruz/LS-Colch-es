@@ -156,8 +156,8 @@ export const site = {
   }).then(ok),
 
   /** Clique no WhatsApp do site: conta para a campanha do anúncio (não trava a página se falhar) */
-  registrarEvento(tipo = 'whatsapp') {
-    supabase.rpc('registrar_evento_site', { p_tipo: tipo, p_pagina: location.pathname, p_utm: utmDaVisita() }).then(() => {}, () => {});
+  registrarEvento(tipo = 'whatsapp', produto = null) {
+    supabase.rpc('registrar_evento_site', { p_tipo: tipo, p_pagina: location.pathname, p_utm: utmDaVisita(), p_produto: produto }).then(() => {}, () => {});
   },
 
   /** Código curto da campanha para ir no fim da mensagem do WhatsApp (o vendedor escolhe a campanha no CRM) */
@@ -217,6 +217,11 @@ export const painel = {
   trafego(tipo = 'mes', de = null, ate = null) {
     const p = periodo(tipo, de, ate);
     return supabase.rpc('painel_trafego', { p_inicio: p.inicio, p_fim: p.fim }).then(ok);
+  },
+  /** Site em tempo real: visitantes, produtos vistos e cliques no WhatsApp por origem */
+  siteEventos(tipo = 'mes', de = null, ate = null) {
+    const p = periodo(tipo, de, ate);
+    return supabase.rpc('painel_site', { p_inicio: p.inicio, p_fim: p.fim }).then(ok);
   },
 
   campanhas: {

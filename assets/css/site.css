@@ -419,3 +419,11 @@ button { font: inherit; }
 .tour-home-img img { width: 100%; height: auto; image-rendering: pixelated; }
 .tour-home-play { position: absolute; left: 50%; bottom: 18px; transform: translateX(-50%); padding: 10px 22px; font: 600 14px/1 var(--sans);
   letter-spacing: .2em; color: var(--navy); background: var(--ouro); border-radius: 999px; }
+
+/* Aviso de cookies (LGPD) */
+#ls-cookies { position: fixed; left: 16px; right: 88px; bottom: 16px; z-index: 60; max-width: 560px; background: var(--navy, #062A4F); color: #FAF8F2; border-radius: 14px; padding: 16px 18px; box-shadow: 0 10px 30px rgba(2,26,51,.25); font-size: 14px; line-height: 1.5; display: flex; gap: 14px; align-items: center; flex-wrap: wrap; }
+#ls-cookies p { margin: 0; flex: 1 1 240px; }
+#ls-cookies .b { display: flex; gap: 8px; }
+#ls-cookies button { font: 600 13px Montserrat, system-ui, sans-serif; border-radius: 999px; padding: 9px 16px; cursor: pointer; border: 1px solid #C9A65A; }
+#ls-cookies .ok { background: #C9A65A; color: #062A4F; }
+#ls-cookies .no { background: transparent; color: #E8D6A8; }

@@ -149,6 +149,7 @@ function renderRelacionados() {
   render();
   renderDetalhes();
   renderRelacionados();
+  site.registrarEvento('produto', p.slug || slug);
   rastrear('ViewContent', { content_name: p.nome, ...(MOSTRAR_PRECO ? { value: p.preco_a_partir, currency: 'BRL' } : {}) });
 
   $('#produto').addEventListener('click', (e) => {

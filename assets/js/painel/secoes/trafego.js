@@ -23,11 +23,46 @@ export default async function trafego(el, ctx) {
     ${barraPeriodo(per)}
     <div data-corpo class="pilha" style="gap:22px">${carregando()}</div>`);
   const corpo = $('[data-corpo]', el);
-  let d = null;
+  let d = null, sv = null;
 
   async function carregar() {
     corpo.innerHTML = String(carregando());
-    try { d = await painel.trafego(per.tipo, per.de, per.ate); render(); } catch (err) { corpo.innerHTML = String(erroBloco(err)); }
+    try {
+      [d, sv] = await Promise.all([painel.trafego(per.tipo, per.de, per.ate), painel.siteEventos(per.tipo, per.de, per.ate).catch(() => null)]);
+      render();
+    } catch (err) { corpo.innerHTML = String(erroBloco(err)); }
+  }
+
+  function cardSite() {
+    if (!sv) return '';
+    const t = sv.totais || {};
+    const taxa = t.visitantes ? (t.visitantes_clique / t.visitantes) * 100 : null;
+    const maxDia = Math.max(1, ...sv.dias.map((x) => x.visitantes));
+    const maxOri = Math.max(1, ...sv.origens.map((o) => o.visitantes));
+    return h`<div class="card pilha" style="gap:16px">
+      <div class="hd"><div><span class="rot">Site em tempo real</span><p class="mut" style="margin:4px 0 0;font-size:13px">Visitas, produtos vistos e cliques no WhatsApp do lscolchoes.com.br, contados pelo próprio site (sem cookies).</p></div></div>
+      <div class="gk">
+        ${kpi('Visitantes', (t.visitantes || 0).toLocaleString('pt-BR'), 'pessoas diferentes por dia, somadas')}
+        ${kpi('Páginas vistas', (t.paginas || 0).toLocaleString('pt-BR'))}
+        ${kpi('Produtos vistos', (t.produtos || 0).toLocaleString('pt-BR'))}
+        ${kpi('Cliques no WhatsApp', (t.cliques || 0).toLocaleString('pt-BR'), taxa == null ? '' : `${fmt.pct(taxa)} dos visitantes chamaram`)}
+      </div>
+      ${sv.dias.length ? h`<div><span class="rot">Visitantes por dia</span>
+        <div style="display:flex;align-items:flex-end;gap:3px;height:120px;margin-top:10px">${sv.dias.map((x) => h`<div title="${String(x.dia).slice(8, 10)}/${String(x.dia).slice(5, 7)}: ${x.visitantes} visitante(s), ${x.cliques} clique(s) no WhatsApp" style="flex:1;min-width:4px;display:flex;flex-direction:column;justify-content:flex-end;height:100%">
+          <i style="display:block;height:${Math.max(2, (x.visitantes / maxDia) * 100)}%;background:var(--serie1);border-radius:3px 3px 0 0;opacity:${x.cliques ? 1 : 0.55}"></i></div>`)}</div>
+        <p class="mut" style="margin:6px 0 0;font-size:12px">Barras mais fortes = dias com clique no WhatsApp. Passe o mouse para ver o número.</p></div>` : vazio('Ainda sem visitas registradas no período. A contagem começou em 30/12/2026.')}
+      <div class="row">
+        <div><span class="rot">De onde vieram</span>
+          ${sv.origens.length ? h`<div class="tabela"><table class="tbl" style="margin-top:8px"><thead><tr><th>Origem</th><th class="r">Visitantes</th><th class="r">Cliques WhatsApp</th></tr></thead><tbody>
+            ${sv.origens.map((o) => h`<tr><td>${o.origem}<div class="bar" style="height:4px;margin-top:6px"><i class="az" style="width:${(o.visitantes / maxOri) * 100}%"></i></div></td><td class="r">${o.visitantes}</td><td class="r">${o.cliques}</td></tr>`)}
+          </tbody></table></div>` : vazio('Sem dados.')}</div>
+        <div><span class="rot">Produtos mais vistos</span>
+          ${sv.produtos.length ? h`<div class="tabela"><table class="tbl" style="margin-top:8px"><thead><tr><th>Produto</th><th class="r">Vistas</th><th class="r">Pessoas</th></tr></thead><tbody>
+            ${sv.produtos.map((p) => h`<tr><td style="white-space:normal">${p.nome}</td><td class="r">${p.vistas}</td><td class="r">${p.pessoas}</td></tr>`)}
+          </tbody></table></div>` : vazio('Nenhum produto visto no período.')}</div>
+      </div>
+      <p class="mut" style="margin:0;font-size:12px">Relatório completo no <a class="lnk" href="https://analytics.google.com/" target="_blank" rel="noopener">Google Analytics</a> e no <a class="lnk" href="https://business.facebook.com/events_manager2/list/dataset/1502008544715011/overview?business_id=1447326870535856" target="_blank" rel="noopener">Gerenciador de Eventos da Meta</a>.</p>
+    </div>`;
   }
 
   function render() {
@@ -46,6 +81,8 @@ export default async function trafego(el, ctx) {
         ${kpi('Retorno', vezes(k.retorno), 'receita ÷ investimento')}
         ${kpi('1º contato (mediana)', tempoMin(k.resposta_mediana_min), k.resposta_ate_1h_pct == null ? '' : `${k.resposta_ate_1h_pct}% em até 1 hora`)}
       </div>
+
+      ${cardSite()}
 
       <div class="card">
         <div class="hd"><div><span class="rot">Campanhas</span><p class="mut" style="margin:4px 0 0;font-size:13px">Cliques no WhatsApp do site, leads e vendas de cada campanha no período.${ctx.pode.editar('trafego') ? ' Clique numa linha para editar e lançar o investimento.' : ''}</p></div>

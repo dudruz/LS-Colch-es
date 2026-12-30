@@ -2,7 +2,7 @@
 // Site · partes comuns: topo, rodapé, campanha, WhatsApp, animações e rastreamento
 // =====================================================================
 import { site, urlMidia, fmt } from '../api.js';
-import { LOGO_ORTOBOM, META_PIXEL_ID, GA4_ID } from '../config.js';
+import { LOGO_ORTOBOM, META_PIXEL_ID, GA4_ID, GOOGLE_ADS_ID, GOOGLE_ADS_WHATS } from '../config.js';
 import { h, raw, ic, $, $$, selo } from '../html.js';
 import { MOSTRAR_PRECO, TEXTO_PRECO } from './preco.js';
 
@@ -60,32 +60,63 @@ export function imagem(caminho, alt, textoFalta, bucket = 'produtos') {
 }
 
 // ---------------------------------------------------------------------
-// Rastreamento (Meta Pixel e GA4) — só liga se os IDs estiverem no config.js
+// Rastreamento: GA4, Google Ads e Meta Pixel, só depois do aceite de cookies (LGPD)
 // ---------------------------------------------------------------------
+const CHAVE_COOKIES = 'ls_cookies';
+const escolhaCookies = () => { try { return localStorage.getItem(CHAVE_COOKIES); } catch { return null; } };
+function carregarPixel() {
+  if (!META_PIXEL_ID || window.fbq) return;
+  /* eslint-disable */
+  !function (f, b, e, v, n, t, s) { if (f.fbq) return; n = f.fbq = function () { n.callMethod ? n.callMethod.apply(n, arguments) : n.queue.push(arguments); }; if (!f._fbq) f._fbq = n; n.push = n; n.loaded = !0; n.version = '2.0'; n.queue = []; t = b.createElement(e); t.async = !0; t.src = v; s = b.getElementsByTagName(e)[0]; s.parentNode.insertBefore(t, s); }(window, document, 'script', 'https://connect.facebook.net/en_US/fbevents.js');
+  /* eslint-enable */
+  window.fbq('init', META_PIXEL_ID);
+  window.fbq('track', 'PageView');
+  (window.__lsFila || []).forEach(([ev, extra]) => window.fbq('track', ev, extra));
+}
+function aceitarCookies() {
+  try { localStorage.setItem(CHAVE_COOKIES, 'sim'); } catch { /* sem storage */ }
+  if (window.gtag) window.gtag('consent', 'update', { ad_storage: 'granted', analytics_storage: 'granted', ad_user_data: 'granted', ad_personalization: 'granted' });
+  carregarPixel();
+}
+function avisoCookies() {
+  if (escolhaCookies() || document.getElementById('ls-cookies')) return;
+  const box = document.createElement('div');
+  box.id = 'ls-cookies';
+  box.setAttribute('role', 'dialog');
+  box.setAttribute('aria-label', 'Aviso de cookies');
+  box.innerHTML = '<p>Usamos cookies para entender como o site é usado e melhorar nossos anúncios. Você pode aceitar ou recusar.</p>'
+    + '<div class="b"><button type="button" class="no">Recusar</button><button type="button" class="ok">Aceitar</button></div>';
+  box.querySelector('.ok').onclick = () => { aceitarCookies(); box.remove(); };
+  box.querySelector('.no').onclick = () => { try { localStorage.setItem(CHAVE_COOKIES, 'nao'); } catch { /* nada */ } box.remove(); };
+  document.body.appendChild(box);
+}
 function iniciarRastreamento() {
-  if (META_PIXEL_ID && !window.fbq) {
-    /* eslint-disable */
-    !function (f, b, e, v, n, t, s) { if (f.fbq) return; n = f.fbq = function () { n.callMethod ? n.callMethod.apply(n, arguments) : n.queue.push(arguments); }; if (!f._fbq) f._fbq = n; n.push = n; n.loaded = !0; n.version = '2.0'; n.queue = []; t = b.createElement(e); t.async = !0; t.src = v; s = b.getElementsByTagName(e)[0]; s.parentNode.insertBefore(t, s); }(window, document, 'script', 'https://connect.facebook.net/en_US/fbevents.js');
-    /* eslint-enable */
-    window.fbq('init', META_PIXEL_ID);
-    window.fbq('track', 'PageView');
-  }
-  if (GA4_ID && !window.gtag) {
-    const s = document.createElement('script');
-    s.async = true;
-    s.src = 'https://www.googletagmanager.com/gtag/js?id=' + encodeURIComponent(GA4_ID);
-    document.head.appendChild(s);
+  const tag = GA4_ID || GOOGLE_ADS_ID;
+  if (tag && !window.gtag) {
+    const ok = escolhaCookies() === 'sim' ? 'granted' : 'denied';
     window.dataLayer = window.dataLayer || [];
     window.gtag = function () { window.dataLayer.push(arguments); };
+    window.gtag('consent', 'default', { ad_storage: ok, analytics_storage: ok, ad_user_data: ok, ad_personalization: ok, wait_for_update: 500 });
+    const s = document.createElement('script');
+    s.async = true;
+    s.src = 'https://www.googletagmanager.com/gtag/js?id=' + encodeURIComponent(tag);
+    document.head.appendChild(s);
     window.gtag('js', new Date());
-    window.gtag('config', GA4_ID);
+    if (GA4_ID) window.gtag('config', GA4_ID);
+    if (GOOGLE_ADS_ID) window.gtag('config', GOOGLE_ADS_ID);
   }
+  if (escolhaCookies() === 'sim') carregarPixel();
+  else if (META_PIXEL_ID || tag) avisoCookies();
 }
 /** evento: 'Lead' | 'Contact' | 'ViewContent' */
 export function rastrear(evento, extra = {}) {
   try {
     if (window.fbq) window.fbq('track', evento, extra);
-    if (window.gtag) window.gtag('event', evento === 'Lead' ? 'generate_lead' : evento === 'Contact' ? 'contact' : 'view_item', extra);
+    else (window.__lsFila = window.__lsFila || []).push([evento, extra]);
+    if (window.gtag) {
+      window.gtag('event', evento === 'Lead' ? 'generate_lead' : evento === 'Contact' ? 'clique_whatsapp' : 'view_item', extra);
+      if (evento === 'Contact' && GOOGLE_ADS_ID && GOOGLE_ADS_WHATS) window.gtag('event', 'conversion', { send_to: GOOGLE_ADS_ID + '/' + GOOGLE_ADS_WHATS });
+    }
   } catch { /* nada */ }
 }
 
@@ -276,6 +307,7 @@ document.addEventListener('error', (e) => {
 export async function iniciarPagina(ativa) {
   site.utmDaVisita(); // guarda a campanha do anúncio para as próximas páginas
   iniciarRastreamento();
+  site.registrarEvento('visita');
   const d = await carregarDados();
   const topoEl = $('#topo');
   if (topoEl) {
@@ -303,7 +335,7 @@ export async function iniciarPagina(ativa) {
     });
   }
   // qualquer clique em WhatsApp conta como contato no Pixel/GA4
-  document.addEventListener('click', (e) => { if (e.target.closest('[data-zap]')) { rastrear('Contact'); site.registrarEvento('whatsapp'); } });
+  document.addEventListener('click', (e) => { if (e.target.closest('[data-zap], a[href*="wa.me/"]')) { rastrear('Contact'); site.registrarEvento('whatsapp'); } });
   hidratar();
   tickContagens();
   setInterval(tickContagens, 1000);
