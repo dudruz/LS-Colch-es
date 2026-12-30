@@ -288,12 +288,12 @@ export const painel = {
       if (forma) q = q.eq('forma_pagamento', forma);
       if (de) q = q.gte('data_venda', inicioDia(de));
       if (ate) q = q.lt('data_venda', inicioDia(somaDias(ate, 1)));
-      if (busca) q = q.ilike('cliente', `%${limparBusca(busca)}%`);
+      if (busca) { const b = limparBusca(busca); q = /^\d+$/.test(b) ? q.or(`numero_pedido.ilike.%${b}%,cliente.ilike.%${b}%`) : q.ilike('cliente', `%${b}%`); }
       const { data, error, count } = await q;
       return { itens: ok({ data, error }), total: count ?? 0 };
     },
     /** Vendas aguardando pagamento (qualquer data), da entrega mais próxima para a mais distante */
-    aReceber: () => supabase.from('v_vendas').select('id, numero, data_venda, cliente, cliente_id, whatsapp, total, forma_pagamento, parcelas, entrega_tipo, entrega_em, itens')
+    aReceber: () => supabase.from('v_vendas').select('id, numero, numero_pedido, data_venda, cliente, cliente_id, whatsapp, total, forma_pagamento, parcelas, entrega_tipo, entrega_em, itens')
       .eq('status', 'aguardando_pagamento').order('entrega_em', { ascending: true, nullsFirst: false }).order('data_venda').then(ok),
     /** Quantidade por status no período (abas da lista) */
     async contagem({ de, ate } = {}) {
@@ -308,7 +308,9 @@ export const painel = {
     /** payload: ver comentário de registrar_venda no SQL */
     registrar: (payload) => supabase.rpc('registrar_venda', { p: payload }).then(ok),
     cancelar: (id, motivo) => supabase.rpc('cancelar_venda', { p_venda: id, p_motivo: motivo || null }).then(ok),
-    alterarStatus: (id, status) => supabase.from('vendas').update({ status }).eq('id', id).select().single().then(ok)
+    alterarStatus: (id, status) => supabase.from('vendas').update({ status }).eq('id', id).select().single().then(ok),
+    /** Nº do pedido / nota do bloco de papel */
+    alterarPedido: (id, numero) => supabase.from('vendas').update({ numero_pedido: numero || null }).eq('id', id).select().single().then(ok)
   },
 
   // ---------------- ORÇAMENTOS ----------------

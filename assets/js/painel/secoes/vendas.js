@@ -36,7 +36,7 @@ export async function cardAReceber(ctx, { compacto = false } = {}) {
   return h`<div class="card pilha" data-areceber><div class="hd"><span class="rot">A receber</span><span class="mut" style="font-size:12px">vendas aguardando pagamento, de qualquer data</span></div>
     ${vs.length ? h`${resumo}<div class="tabela"><table class="tbl"><thead><tr><th>Venda</th><th>Cliente</th><th>Pagamento</th><th>Entrega / retirada</th><th class="r">Total</th><th class="r">Na conta</th><th class="r">Na Split</th><th></th></tr></thead><tbody>
       ${vs.map((v) => { const zap = zapCliente(v.whatsapp, `Olá, ${v.cliente.split(' ')[0]}! Aqui é da LS Colchões, sobre a sua compra #${v.numero}.`);
-        return h`<tr><td><button type="button" class="lnk" data-abrir="${v.id}" style="font-weight:600">#${v.numero}</button><span class="sub">${fmt.data(v.data_venda)}</span></td>
+        return h`<tr><td><button type="button" class="lnk" data-abrir="${v.id}" style="font-weight:600">#${v.numero}</button><span class="sub">${fmt.data(v.data_venda)}${v.numero_pedido ? ' · pedido ' + v.numero_pedido : ''}</span></td>
           <td>${v.cliente}${zap ? h`<span class="sub"><a href="${zap}" target="_blank" rel="noopener">WhatsApp</a></span>` : ''}</td>
           <td>${ROT.formas[v.forma_pagamento] || h`<span class="mut">não informada</span>`}${v.parcelas > 1 ? h`<span class="sub">${v.parcelas}x</span>` : ''}</td>
           <td>${quando(v)}</td>
@@ -85,7 +85,7 @@ export default async function vendas(el, ctx) {
       lista.innerHTML = String(h`
         <div class="tabela"><table class="tbl"><thead><tr><th>Venda</th><th>Cliente</th><th>Itens</th><th>Vendedor</th><th>Pagamento</th><th>Entrega</th><th class="r">Total</th><th>Status</th></tr></thead><tbody>
         ${itens.map((v) => h`<tr data-venda="${v.id}" style="cursor:pointer">
-          <td><span class="clr" style="font-weight:600">#${v.numero}</span><span class="sub">${fmt.dataHora(v.data_venda)}</span></td>
+          <td><span class="clr" style="font-weight:600">#${v.numero}</span><span class="sub">${fmt.dataHora(v.data_venda)}</span>${v.numero_pedido ? h`<span class="sub">Pedido ${v.numero_pedido}</span>` : ''}</td>
           <td>${v.cliente}<span class="sub">${ordinal(v.compra_numero)}${v.lead_origem ? ' · veio de ' + (ROT.origens[v.lead_origem] || v.lead_origem) : ''}</span></td>
           <td style="max-width:260px;overflow:hidden;text-overflow:ellipsis" title="${v.itens || ''}">${v.itens || '—'}</td>
           <td>${v.vendedor || '—'}</td>
@@ -160,6 +160,7 @@ export async function detalheVenda(ctx, vendaId, aoMudar = () => {}) {
             <div class="hd"><span>Pagamento</span><span class="clr">${ROT.formas[v.forma_pagamento] || '—'}${v.parcelas > 1 ? ` em ${v.parcelas}x` : ''}</span></div>
             ${v.forma_pagamento === 'credito_split' ? h`<div class="hd mut" style="font-size:13px"><span>Na conta (40%) · saldo Split (60%)</span><span>${fmt.reaisCentavos(v.total * 0.4)} · ${fmt.reaisCentavos(v.total * 0.6)}${v.status === 'aguardando_pagamento' ? ' quando pagar' : ''}</span></div>` : ''}
             <div class="hd"><span>${v.entrega_tipo === 'retirada' ? 'Retirada' : 'Entrega'}</span><span class="clr">${v.entrega_em ? fmt.dataHora(v.entrega_em) : 'não agendada'}</span></div>
+            <div class="hd"><span>Nº do pedido (bloco)</span><span class="clr">${v.numero_pedido || h`<span class="mut">não informado</span>`}${ctx.pode.vender ? h` <button type="button" class="lnk" data-acao="pedido" style="font-size:13px">${v.numero_pedido ? 'Alterar' : 'Informar'}</button>` : ''}</span></div>
           </div>
         </div>
         ${ctx.pode.vender && v.status !== 'cancelada' ? h`<div class="pilha" style="gap:10px">
@@ -174,13 +175,17 @@ export async function detalheVenda(ctx, vendaId, aoMudar = () => {}) {
       g.corpo.onclick = async (e) => {
         const a = e.target.closest('[data-acao]')?.dataset.acao;
         try {
-          if (a === 'paga') { await painel.vendas.alterarStatus(v.id, 'a_entregar'); toast('Pagamento registrado.', 'ok'); }
+          if (a === 'pedido') {
+            const n = await pedirTexto(`Nº do pedido da venda #${v.numero}`, 'Número do pedido ou da nota do bloco', { valor: v.numero_pedido || '' });
+            if (n == null) return;
+            await painel.vendas.alterarPedido(v.id, n.trim()); toast('Nº do pedido salvo.', 'ok');
+          } else if (a === 'paga') { await painel.vendas.alterarStatus(v.id, 'a_entregar'); toast('Pagamento registrado.', 'ok'); }
           else if (a === 'cancelar') {
             const motivo = await pedirTexto(`Cancelar a venda #${v.numero}?`, 'Motivo do cancelamento', { botao: 'Cancelar venda', obrigatorio: true });
             if (motivo == null) return;
             await painel.vendas.cancelar(v.id, motivo); toast('Venda cancelada e reserva de estoque liberada.', 'ok');
           } else if (a === 'troca') {
-            const { novaTroca } = await import('../trocas.js?v=20261229a');
+            const { novaTroca } = await import('../trocas.js?v=20261230a');
             if (!(await novaTroca(ctx, { tipo: 'cliente', clienteId: v.cliente_id, clienteNome: v.cliente, vendaId: v.id }))) return;
           } else if (a === 'agendar') {
             const { agendarEntrega } = await import('./entregas.js');
@@ -237,10 +242,13 @@ export async function novaVenda(ctx, aoSalvar = () => {}, pre = {}) {
         <label class="lbl">Data e hora <small class="mut">(opcional)</small><input class="inp" name="entrega_quando" type="datetime-local"></label>
         <label class="lbl" style="grid-column:1/-1">Endereço<input class="inp" name="entrega_endereco" placeholder="Rua, número, complemento"></label>
         <label class="lbl">Bairro<input class="inp" name="entrega_bairro"></label>
+        <label class="lbl">Cidade<input class="inp" name="entrega_cidade" placeholder="Vazio = cidade do cadastro"></label>
+        <label class="lbl">Telefone da entrega <small class="mut">(se for outro)</small><input class="inp" name="entrega_telefone" type="tel" placeholder="(31) 9 0000-0000"></label>
         <label class="lbl">Equipe<input class="inp" name="entrega_equipe" placeholder="Ex.: Equipe 1"></label>
       </fieldset>
       <div class="g2">
         ${ctx.pode.admin ? h`<label class="lbl">Vendedor<select class="inp" name="vendedor">${vendedores.map((v) => h`<option value="${v.id}" ${v.id === ctx.perfil.id ? raw('selected') : ''}>${v.nome}</option>`)}</select></label>` : ''}
+        <label class="lbl">Nº do pedido (bloco) <small class="mut">(opcional)</small><input class="inp" name="numero_pedido" inputmode="numeric" placeholder="Ex.: 00066"></label>
         <label class="lbl" style="grid-column:1/-1">Observações<textarea class="inp" name="obs" maxlength="1000"></textarea></label>
       </div>
       <div class="card realce pilha" style="padding:18px;gap:6px" data-totais></div>
@@ -336,7 +344,7 @@ export async function novaVenda(ctx, aoSalvar = () => {}, pre = {}) {
     }
     if (e.target.name === 'entrega_tipo') {
       const ret = e.target.value === 'retirada';
-      form.entrega_endereco.closest('label').hidden = ret; form.entrega_bairro.closest('label').hidden = ret; form.entrega_equipe.closest('label').hidden = ret;
+      form.entrega_endereco.closest('label').hidden = ret; form.entrega_bairro.closest('label').hidden = ret; form.entrega_cidade.closest('label').hidden = ret; form.entrega_telefone.closest('label').hidden = ret; form.entrega_equipe.closest('label').hidden = ret;
     }
   });
   form.addEventListener('click', (e) => {
@@ -373,11 +381,14 @@ export async function novaVenda(ctx, aoSalvar = () => {}, pre = {}) {
         status: form.status.value,
         desconto, forma_pagamento: form.forma.value, parcelas: Number(form.parcelas.value) || 1,
         observacoes: form.obs.value,
+        numero_pedido: form.numero_pedido.value.trim() || null,
         itens: itens.map((i) => ({ ...i, preco_unitario: i.preco_unitario === '' ? null : Number(i.preco_unitario) })),
         entrega: {
           tipo, agendada_para: localParaIso(form.entrega_quando.value),
           endereco: tipo === 'retirada' ? null : form.entrega_endereco.value || form.c_logradouro?.value || null,
           bairro: tipo === 'retirada' ? null : form.entrega_bairro.value || form.c_bairro?.value || null,
+          cidade: tipo === 'retirada' ? null : form.entrega_cidade.value || null,
+          telefone: tipo === 'retirada' ? null : form.entrega_telefone.value.trim() || null,
           equipe: form.entrega_equipe.value || null
         }
       };

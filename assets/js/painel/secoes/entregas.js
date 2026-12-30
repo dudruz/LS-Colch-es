@@ -68,14 +68,14 @@ export default async function entregas(el, ctx) {
       <div class="hd"><div><span class="rot">Rota do dia</span><h2 class="ttl" style="margin-top:4px;text-transform:capitalize">${rotuloDia(dia)}</h2></div>
         <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><span class="mut">${feitas} de ${doDia.length} concluída(s)</span>${linkRota ? h`<a class="btn btn-p" href="${linkRota}" target="_blank" rel="noopener">${icp.mapa()} Abrir rota no Maps</a>` : ''}</div></div>
       ${doDia.length ? h`<ul class="lst" data-lista-rota>${doDia.map((e, i) => {
-        const zap = zapCliente(e.whatsapp, `Olá, ${(e.cliente || '').split(' ')[0]}! Aqui é da LS Colchões. Sua ${e.tipo === 'retirada' ? 'retirada' : 'entrega'} está confirmada para ${fmt.hora(e.agendada_para)}.`);
+        const zap = zapCliente(e.telefone || e.whatsapp, `Olá, ${(e.cliente || '').split(' ')[0]}! Aqui é da LS Colchões. Sua ${e.tipo === 'retirada' ? 'retirada' : 'entrega'} está confirmada para ${fmt.hora(e.agendada_para)}.`);
         return h`<li style="align-items:flex-start;flex-wrap:wrap">
           <label class="sw" role="checkbox" aria-checked="${String(e.status === 'concluida')}" tabindex="0" data-concluir="${e.id}" style="flex:none" title="Concluída"><span class="sr">Concluída</span><span class="trk"></span></label>
           <span class="tn clr" style="font-weight:600;width:52px;padding-top:10px">${fmt.hora(e.agendada_para)}</span>
           <span style="flex:1 1 240px;min-width:0;padding-top:8px">
-            <span class="clr" style="font-weight:600">${e.cliente || '—'}</span> ${e.venda_numero ? h`<span class="mut">· #${e.venda_numero}</span>` : ''}
+            <span class="clr" style="font-weight:600">${e.cliente || '—'}</span> ${e.venda_numero ? h`<span class="mut">· #${e.venda_numero}${e.numero_pedido ? ' · pedido ' + e.numero_pedido : ''}</span>` : ''}
             <span class="sub">${ROT.tiposEntrega[e.tipo]}${e.equipe ? ' · ' + e.equipe : ''} · ${e.tipo === 'retirada' ? 'na loja' : enderecoCompleto(e)}</span>
-            ${e.itens ? h`<span class="sub">${e.itens}</span>` : ''}${e.observacao ? h`<span class="sub alerta-txt">${e.observacao}</span>` : ''}
+            ${e.telefone ? h`<span class="sub">Contato da entrega: ${e.telefone}</span>` : ''}${e.itens ? h`<span class="sub">${e.itens}</span>` : ''}${e.observacao ? h`<span class="sub alerta-txt">${e.observacao}</span>` : ''}
           </span>
           <span style="display:flex;gap:6px;align-items:center;flex-wrap:wrap">
             <select class="inp" data-status="${e.id}" style="width:auto;height:36px;font-size:13px" ${e.status === 'concluida' || !ctx.pode.entregar ? raw('disabled') : ''} aria-label="Status">${opcoes({ agendada: 'Agendada', em_rota: 'Em rota', reagendar: 'Reagendar', ...(e.status === 'concluida' ? { concluida: 'Concluída' } : {}) }, e.status)}</select>
@@ -161,6 +161,7 @@ export async function agendarEntrega(ctx, pre = {}, existente = null) {
       <label class="lbl" style="grid-column:1/-1">Endereço<input class="inp" name="endereco" value="${e.endereco || ''}" placeholder="Vazio = usa o endereço do cadastro"></label>
       <label class="lbl">Bairro<input class="inp" name="bairro" value="${e.bairro || ''}"></label>
       <label class="lbl">Cidade<input class="inp" name="cidade" value="${e.cidade || 'Lagoa Santa'}"></label>
+      <label class="lbl">Telefone da entrega<input class="inp" name="telefone" type="tel" value="${e.telefone || ''}" placeholder="Vazio = WhatsApp do cliente"></label>
       <label class="lbl">Equipe<input class="inp" name="equipe" value="${e.equipe || ''}" placeholder="Ex.: Equipe 1"></label>
       ${existente ? h`<label class="lbl">Status<select class="inp" name="status">${opcoes(ROT.statusEntrega, e.status)}</select></label>` : ''}
       <label class="lbl" style="grid-column:1/-1">Observação<textarea class="inp" name="observacao" maxlength="500">${e.observacao || ''}</textarea></label>
@@ -188,7 +189,8 @@ export async function agendarEntrega(ctx, pre = {}, existente = null) {
         ...(existente ? { id: e.id } : { venda_id: pre.venda_id || null }),
         cliente_id: clienteId, tipo: f.get('tipo'), agendada_para: localParaIso(f.get('quando')),
         endereco: f.get('endereco') || null, bairro: f.get('bairro') || null, cidade: f.get('cidade') || null,
-        equipe: f.get('equipe') || null, observacao: f.get('observacao') || null
+        equipe: f.get('equipe') || null, observacao: f.get('observacao') || null,
+        telefone: String(f.get('telefone') || '').trim() || null
       };
       if (!dados.endereco && dados.tipo !== 'retirada') {
         const c = await painel.clientes.ficha(clienteId).catch(() => null);
